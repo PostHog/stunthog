@@ -257,7 +257,11 @@ test("experiment setup copies control overrides and saves variant edits independ
     });
     const panel = screen.getByRole("tabpanel");
     fireEvent.click(within(panel).getByRole("button", { name: "Remove" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save evaluation" }));
+    const save = screen.getByRole("button", { name: "Save evaluation" });
+    await waitFor(() =>
+      assert.equal(save.getAttribute("aria-disabled"), "false"),
+    );
+    fireEvent.click(save);
     await waitFor(() => assert.ok(saved));
     assert.deepEqual(
       saved?.experimentArms.map((a) => [a.name, a.responseOverrides.length]),
