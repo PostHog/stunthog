@@ -130,8 +130,9 @@ export class StartSessions implements OnModuleDestroy {
       null;
     const persona =
       resources.personas.find((entry) => entry.id === data.personaId) ?? null;
+    const { experimentArms, ...shared } = data;
     const snapshot: ExecutionSnapshot = {
-      evaluation: recordings ? { ...data, responseOverrides: [] } : data,
+      evaluation: recordings ? { ...shared, responseOverrides: [] } : shared,
       environment: recordings
         ? null
         : environment?.executionMode === "docker" &&
@@ -151,7 +152,7 @@ export class StartSessions implements OnModuleDestroy {
       })),
     };
     const batchId = randomUUID();
-    const created: Session[] = [];
+    const created = new Map<Session, ExecutionSnapshot>();
 
     try {
       if (recordings) {
@@ -165,27 +166,36 @@ export class StartSessions implements OnModuleDestroy {
           batchId,
           typeof target === "string" ? undefined : data,
         );
-        created.push(...entries.map((entry) => entry.session));
+        for (const { session } of entries) created.set(session, snapshot);
       } else {
+        const armSnapshots: ExecutionSnapshot[] = experimentArms?.length
+          ? experimentArms.map(({ id, name, responseOverrides }, position) => ({
+              ...snapshot,
+              experimentArm: { id, name, position },
+              evaluation: { ...shared, responseOverrides },
+            }))
+          : [snapshot];
         for (const model of models) {
           for (let index = 0; index < model.count; index++) {
-            const session = new Session(data, model);
-
-            await this.sessions.insert(
-              session,
-              this.runSnapshot(session, snapshot, recordCheckpoints),
-              batchId,
-            );
-            created.push(session);
+            for (const armSnapshot of armSnapshots) {
+              const session = new Session(armSnapshot.evaluation, model);
+              const effective = this.runSnapshot(
+                session,
+                armSnapshot,
+                recordCheckpoints,
+              );
+              await this.sessions.insert(session, effective, batchId);
+              created.set(session, effective);
+            }
           }
         }
         await this.artifacts.prepare(
-          created.map((session) => session.id),
+          [...created.keys()].map((session) => session.id),
           snapshot,
         );
       }
     } catch (error) {
-      for (const session of created) {
+      for (const session of created.keys()) {
         session.fail(String(error));
         await this.sessions.save(session);
       }
@@ -193,27 +203,28 @@ export class StartSessions implements OnModuleDestroy {
       throw error;
     }
 
-    for (const session of created)
-      this.enqueue(
-        session,
-        this.runSnapshot(session, snapshot, recordCheckpoints),
-      );
+    for (const [session, effective] of created)
+      this.enqueue(session, effective);
 
     this.analytics?.capture("evaluation run started", {
       evaluation_id: data.id,
       origin: recordings ? "organic" : "synthetic",
       batch_id: batchId,
-      session_count: created.length,
+      experiment_arm_count: recordings ? 0 : (experimentArms?.length ?? 0),
+      session_count: created.size,
       environment_mode: snapshot.environment?.executionMode ?? "local",
       judge_skill_count: data.judgeSkillIds.length,
       judge_mcp_count: data.judgeMcpIds.length,
     });
     this.analytics?.info("Evaluation run started", {
-      session_count: created.length,
+      session_count: created.size,
       environment_mode: snapshot.environment?.executionMode ?? "local",
     });
 
-    return { batchId, sessionIds: created.map((session) => session.id) };
+    return {
+      batchId,
+      sessionIds: [...created.keys()].map((session) => session.id),
+    };
   }
 
   private async checkModels(

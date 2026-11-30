@@ -5,7 +5,7 @@ import { ApplicationSettings } from "../../src/settings/domain/application-setti
 import { EvalDetail } from "../src/evals/EvalDetail.js";
 import { EvalEditor } from "../src/evals/EvalEditor.js";
 
-const { cleanup, fireEvent, render, screen, waitFor } = await import(
+const { cleanup, fireEvent, render, screen, waitFor, within } = await import(
   "@testing-library/react"
 );
 
@@ -203,6 +203,129 @@ test("the evaluation session list shows both sources across runs", async () => {
     );
     fireEvent.click(toggle);
     await screen.findByText("Synthetic", { exact: true });
+  } finally {
+    cleanup();
+    globalThis.fetch = oldFetch;
+  }
+});
+
+test("experiment setup copies control overrides and saves variant edits independently", async () => {
+  const oldFetch = globalThis.fetch;
+  const previousUrl = window.location.href;
+  const rule = {
+    id: crypto.randomUUID(),
+    target: { kind: "web" },
+    find: "install",
+    replacement: "setup",
+    mode: "text",
+  };
+  const fixture = {
+    ...evaluation(),
+    id: "experiment",
+    responseOverrides: [rule],
+  };
+  let saved:
+    | (typeof fixture & {
+        experimentArms: { name: string; responseOverrides: (typeof rule)[] }[];
+      })
+    | undefined;
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === "PUT") {
+      saved = JSON.parse(String(options.body));
+      return Response.json({ id: fixture.id });
+    }
+    if (String(url).startsWith("/api/evals/")) return Response.json(fixture);
+    return Response.json(
+      String(url).startsWith("/api/harnesses") ? [] : resources,
+    );
+  };
+  try {
+    render(<EvalEditor id={fixture.id} />);
+    fireEvent.click(
+      await screen.findByRole("radio", { name: /Experiment evaluation/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add variant" }));
+    fireEvent.change(screen.getByLabelText("Variant name"), {
+      target: { value: "Wizard" },
+    });
+    const panel = screen.getByRole("tabpanel");
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save evaluation" }));
+    await waitFor(() => assert.ok(saved));
+    assert.deepEqual(
+      saved?.experimentArms.map((a) => [a.name, a.responseOverrides.length]),
+      [
+        ["Control", 1],
+        ["Variant A", 1],
+        ["Wizard", 0],
+      ],
+    );
+    assert.deepEqual(saved?.responseOverrides, []);
+  } finally {
+    cleanup();
+    globalThis.fetch = oldFetch;
+    window.history.replaceState(null, "", previousUrl);
+  }
+});
+
+test("experiment results compare assessed checks within the selected batch", async () => {
+  const oldFetch = globalThis.fetch;
+  const fixture = evaluation();
+  const rows = [
+    ["one", 0, true],
+    ["two", 0, false],
+    ["three", 0, null],
+    ["four", 1, true],
+    ["five", 2, null],
+  ] as const;
+  const sessions = rows.map(([id, position, passed]) => ({
+    id,
+    batchId: "batch",
+    evalId: fixture.id,
+    model: "test",
+    harness: "pi",
+    origin: "synthetic",
+    status: passed === null ? "failed" : "completed",
+    createdAt: new Date().toISOString(),
+    eval: { title: fixture.title },
+    snapshot: {
+      experimentArm: {
+        id: String(position),
+        name: ["Control", "CLI docs", "Wizard"][position],
+        position,
+      },
+      evaluation: fixture,
+      environment: null,
+      skills: [],
+      mcps: [],
+    },
+    decisions:
+      passed === null ? [] : [{ criterionSnapshotId: "criterion", passed }],
+    agentResult: null,
+    judgeResult: null,
+  }));
+  globalThis.fetch = async (url) =>
+    Response.json(
+      String(url).startsWith("/api/evals/")
+        ? fixture
+        : String(url).startsWith("/api/sessions?")
+          ? [
+              ...sessions,
+              { ...sessions[1], id: "historical", batchId: "prior" },
+            ]
+          : resources,
+    );
+  try {
+    render(<EvalDetail id={fixture.id} />);
+    const table = (
+      await screen.findByRole("heading", { name: "Experiment results" })
+    ).closest("section");
+    assert.ok(table);
+    assert.match(table.textContent ?? "", /1\/2 · 50%/);
+    assert.match(table.textContent ?? "", /1\/1 · 100% \(\+50 pp\)/);
+    assert.match(table.textContent ?? "", /Not assessed/);
+    assert.ok(table.querySelector('a[href="#sessions/four"]'));
+    assert.equal(table.querySelector('a[href="#sessions/historical"]'), null);
   } finally {
     cleanup();
     globalThis.fetch = oldFetch;

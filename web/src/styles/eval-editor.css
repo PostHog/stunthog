@@ -204,3 +204,33 @@
 .eval-save-row > .section-note {
   margin: 0;
 }
+
+.experiment-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.experiment-mode legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.experiment-mode label {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.experiment-mode label:has(input:checked) {
+  border-color: var(--ring);
+  background: var(--muted);
+}
+.experiment-arm-fields {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}

@@ -32,6 +32,7 @@ export class PrismaEvaluationRepository extends EvaluationRepository {
       revision: record.revision,
       environmentId: record.environmentId,
       personaId: record.personaId,
+      experimentArms: record.experimentArms,
       responseOverrides: record.responseOverrides,
       judge: record.judge,
       criteria: record.criteria.map(({ id, description }) => ({
@@ -86,6 +87,7 @@ export class PrismaEvaluationRepository extends EvaluationRepository {
 
 export function evaluationValues(data: EvaluationData) {
   return {
+    experimentArms: data.experimentArms ?? [],
     responseOverrides: data.responseOverrides ?? [],
     title: data.title,
     prompt: data.prompt,

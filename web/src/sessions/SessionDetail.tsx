@@ -202,6 +202,11 @@ function SessionView({
             </Button>
           )}
         </PageTitle>
+        {session.snapshot.experimentArm && (
+          <span className="status-note">
+            Experiment arm · {session.snapshot.experimentArm.name}
+          </span>
+        )}
         <ModelReference harness={session.harness} model={session.model} />
       </div>
       <Notice error={error || failure || session.error || undefined} />

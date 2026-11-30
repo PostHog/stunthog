@@ -22,13 +22,28 @@ export class SessionsController {
 
   @Get()
   async list(@Query("evalId") evalId?: string) {
+    const roots = {
+      parentSessionId: null,
+      ...(evalId && { evalId: z.string().uuid().parse(evalId) }),
+    };
+    // Include whole runs at the history boundary so arm totals stay comparable.
+    const batches = evalId
+      ? await this.db.session.findMany({
+          where: roots,
+          orderBy: { createdAt: "desc" },
+          take: 500,
+          select: { batchId: true },
+        })
+      : undefined;
     const sessions = await this.db.session.findMany({
       where: {
-        parentSessionId: null,
-        ...(evalId && { evalId: z.string().uuid().parse(evalId) }),
+        ...roots,
+        ...(batches && {
+          batchId: { in: [...new Set(batches.map((row) => row.batchId))] },
+        }),
       },
       orderBy: { createdAt: "desc" },
-      take: 500,
+      ...(!batches && { take: 500 }),
       include: { eval: { select: { title: true } }, decisions: true },
     });
     const counts = await this.interceptedCalls(
@@ -114,10 +129,13 @@ export class SessionsController {
       },
     });
     const criteria = await this.db.$queryRaw<
-      { id: string; criteria: string }[]
-    >`SELECT id,CAST(json_extract(snapshot,'$.evaluation.criteria') AS TEXT) AS criteria FROM Session WHERE id IN (${Prisma.join(page)})`;
+      { id: string; criteria: string; armName: string | null }[]
+    >`SELECT id,json_extract(snapshot,'$.experimentArm.name') AS armName,CAST(json_extract(snapshot,'$.evaluation.criteria') AS TEXT) AS criteria FROM Session WHERE id IN (${Prisma.join(page)})`;
     const byId = new Map(
-      criteria.map((row) => [row.id, JSON.parse(row.criteria ?? "[]")]),
+      criteria.map((row) => [
+        row.id,
+        { criteria: JSON.parse(row.criteria ?? "[]"), armName: row.armName },
+      ]),
     );
     const rootIds = rows.map((row) => row.id);
     const [counts, branchCounts] = await Promise.all([
@@ -131,7 +149,7 @@ export class SessionsController {
         ...row,
         interceptedCalls: counts.get(row.id) ?? 0,
         branchCount: branchCounts.get(row.id) ?? 0,
-        criteria: byId.get(row.id),
+        ...byId.get(row.id),
       }));
   }
 

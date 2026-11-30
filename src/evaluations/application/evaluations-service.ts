@@ -14,7 +14,11 @@ import {
   rulesSchema,
 } from "../../overrides/domain/response-override.js";
 import { Criterion } from "../domain/criterion.js";
-import { Evaluation, mcpToolName } from "../domain/evaluation.js";
+import {
+  Evaluation,
+  experimentArmsSchema,
+  mcpToolName,
+} from "../domain/evaluation.js";
 import { EvaluationRepository } from "../domain/evaluation-repository.js";
 import { ModelSettings } from "../domain/model-settings.js";
 
@@ -28,6 +32,7 @@ const inputSchema = z
     ),
     environmentId: z.string().uuid().nullable().default(null),
     personaId: z.string().uuid().nullable().default(null),
+    experimentArms: experimentArmsSchema.optional(),
     responseOverrides: rulesSchema.optional(),
     skillIds: z.array(z.string().uuid()).default([]),
     mcpIds: z.array(z.string().uuid()).default([]),
@@ -81,6 +86,7 @@ export class EvaluationsService {
       );
 
     const data = {
+      experimentArms: value.experimentArms,
       responseOverrides: value.responseOverrides,
       title: value.title,
       prompt: value.prompt,
@@ -109,7 +115,9 @@ export class EvaluationsService {
           "This evaluation changed. Reload it before saving.",
         );
 
-      data.responseOverrides ??= entity.snapshot().responseOverrides;
+      const previous = entity.snapshot();
+      data.experimentArms ??= previous.experimentArms;
+      data.responseOverrides ??= previous.responseOverrides;
       entity.revise(data);
     }
 
@@ -118,6 +126,7 @@ export class EvaluationsService {
       evaluation_id: entity.snapshot().id,
       criteria_count: data.criteria.length,
       model_count: data.models.length,
+      experiment_arm_count: data.experimentArms?.length ?? 0,
       judge_skill_count: data.judgeSkillIds.length,
       judge_mcp_count: data.judgeMcpIds.length,
     });
@@ -125,15 +134,28 @@ export class EvaluationsService {
     return entity.snapshot();
   }
 
-  async addOverride(id: string, rule: ResponseRule) {
+  async addOverride(id: string, rule: ResponseRule, armId?: string) {
     const evaluation = await this.get(id);
     const data = evaluation.snapshot();
-    if (data.responseOverrides?.some((saved) => isDeepStrictEqual(saved, rule)))
-      return data;
+    const arm = data.experimentArms?.find(
+      (candidate) => candidate.id === armId,
+    );
+    if ((armId || data.experimentArms?.length) && !arm)
+      throw new BadRequestException("Select a current experiment arm.");
+    const rules = arm?.responseOverrides ?? data.responseOverrides ?? [];
+    if (rules.some((saved) => isDeepStrictEqual(saved, rule))) return data;
     const { id: _id, revision: _revision, ...fields } = data;
     evaluation.revise({
       ...fields,
-      responseOverrides: [...(data.responseOverrides ?? []), rule],
+      ...(arm
+        ? {
+            experimentArms: data.experimentArms?.map((candidate) =>
+              candidate.id === arm.id
+                ? { ...candidate, responseOverrides: [...rules, rule] }
+                : candidate,
+            ),
+          }
+        : { responseOverrides: [...rules, rule] }),
     });
     await this.repository.save(evaluation);
     this.analytics?.capture("response override added", {

@@ -1,0 +1,1 @@
+ALTER TABLE "Eval" ADD COLUMN "experimentArms" JSONB NOT NULL DEFAULT '[]';

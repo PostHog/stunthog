@@ -6,7 +6,6 @@ import type {
 } from "../../../src/settings/domain/application-settings.js";
 import { api, useApi } from "../api.js";
 import { Field, Notice, PageTitle } from "../components.js";
-import { EvalOverrides } from "../overrides/EvalOverrides.js";
 import { RequestState } from "../PageState.js";
 import { StatusIcon } from "../status/StatusIcon.js";
 import type {
@@ -18,6 +17,7 @@ import type {
 import { EvalCriteria } from "./EvalCriteria.js";
 import { EvalModels } from "./EvalModels.js";
 import { EvalResources } from "./EvalResources.js";
+import { EvaluationMode, ExperimentArms } from "./ExperimentArms.js";
 import type { PendingSessionFile } from "./LoadSessionDialog.js";
 import {
   missingJudgeMcpTools,
@@ -100,10 +100,9 @@ function Editor({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const syntheticCount = value.models.reduce(
-    (sum, model) => sum + model.count,
-    0,
-  );
+  const armCount = value.experimentArms?.length || 1;
+  const perArm = value.models.reduce((sum, model) => sum + model.count, 0);
+  const syntheticCount = perArm * armCount;
   const fileCount = value.files?.length ?? 0;
 
   async function save(event: FormEvent) {
@@ -208,6 +207,7 @@ function Editor({
         </Button>
       )}
       <form onSubmit={save} className="editor eval-editor">
+        <EvaluationMode value={value} onChange={setValue} />
         <section>
           <h2>Task</h2>
           <p className="muted">
@@ -257,7 +257,7 @@ function Editor({
           resourcesLoading={resourcesLoading}
           judgeHarness={judgeHarness}
         />
-        <EvalOverrides
+        <ExperimentArms
           refreshResources={refreshResources}
           value={value}
           onChange={setValue}
@@ -269,6 +269,8 @@ function Editor({
             <p className="section-note">
               {value.criteria.length}{" "}
               {value.criteria.length === 1 ? "criterion" : "criteria"} ·{" "}
+              {armCount > 1 &&
+                `${perArm} sessions per arm × ${armCount} arms = `}
               {syntheticCount} synthetic{" "}
               {syntheticCount === 1 ? "session" : "sessions"} per run
               {fileCount > 0 && (

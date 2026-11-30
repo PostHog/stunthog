@@ -25,6 +25,7 @@ import { StatusIcon } from "../status/StatusIcon.js";
 import type { EvaluationData, Resources, Session } from "../types.js";
 import { criterionDecisions } from "./acceptance.js";
 import { EvalConfiguration } from "./EvalConfiguration.js";
+import { ExperimentResults, experimentGroups } from "./ExperimentResults.js";
 import { LoadSessionDialog } from "./LoadSessionDialog.js";
 import { RunComparison } from "./RunComparison.js";
 
@@ -57,9 +58,13 @@ export function EvalDetail({ id }: { id: string }) {
       await api(`/evals/${id}/run`, {
         method: "POST",
         body: JSON.stringify({
-          ...(selection && {
-            selection: { revision: evaluation?.revision, models: selection },
-          }),
+          ...((selection || evaluation?.experimentArms?.length) &&
+            evaluation && {
+              selection: {
+                revision: evaluation.revision,
+                models: selection ?? evaluation.models.map((_, index) => index),
+              },
+            }),
         }),
       });
       setBatch("latest");
@@ -80,16 +85,25 @@ export function EvalDetail({ id }: { id: string }) {
     (session) => session.batchId === (batch === "latest" ? batches[0] : batch),
   );
   const definition = sessions[0]?.snapshot.evaluation ?? evaluation;
+  const groups = experimentGroups(sessions);
+  const armRules = sessions.length
+    ? groups.map(({ arm, sessions }) => ({
+        ...arm,
+        responseOverrides: sessions[0]?.snapshot.evaluation.responseOverrides,
+      }))
+    : (evaluation.experimentArms ?? []);
   const finished = sessions.filter((session) => !isActive(session));
   const activeElsewhere = (allSessions ?? []).filter(
     (session) => isActive(session) && session.batchId !== sessions[0]?.batchId,
   );
   const running = (allSessions ?? []).some(isActive);
-  const count = evaluation.models.reduce(
+  const armCount = evaluation.experimentArms?.length || 1;
+  const perArm = evaluation.models.reduce(
     (sum, model, index) =>
       sum + (selection === null || selection.includes(index) ? model.count : 0),
     0,
   );
+  const count = perArm * armCount;
   const models = [
     ...new Set(
       (sessions ?? []).map((session) => `${session.harness}/${session.model}`),
@@ -145,6 +159,11 @@ export function EvalDetail({ id }: { id: string }) {
             refresh();
           }}
         />
+      )}
+      {armCount > 1 && (
+        <p className="section-note">
+          {perArm} sessions per arm × {armCount} arms = {count} sessions
+        </p>
       )}
       {evaluation.models.length > 1 && (
         <details className="section-note">
@@ -223,7 +242,7 @@ export function EvalDetail({ id }: { id: string }) {
                   first.snapshot.evaluation.responseOverrides?.length ?? 0;
                 return {
                   value: id,
-                  label: `${new Date(first.createdAt).toLocaleString()} · ${first.origin === "organic" ? "Organic · " : ""}Revision ${first.snapshot.evaluation.revision} · ${count} ${count === 1 ? "override" : "overrides"} · ${run.length} ${run.length === 1 ? "session" : "sessions"}`,
+                  label: `${new Date(first.createdAt).toLocaleString()} · ${first.origin === "organic" ? "Organic · " : ""}Revision ${first.snapshot.evaluation.revision} · ${first.snapshot.experimentArm ? `${experimentGroups(run).length} arms` : `${count} ${count === 1 ? "override" : "overrides"}`} · ${run.length} ${run.length === 1 ? "session" : "sessions"}`,
                 };
               }),
             ]}
@@ -242,64 +261,75 @@ export function EvalDetail({ id }: { id: string }) {
         </p>
       )}
       <RunProgress sessions={sessions} />
+      {groups.length > 0 && (
+        <ExperimentResults
+          key={sessions[0]?.batchId}
+          criteria={definition.criteria}
+          groups={groups}
+        />
+      )}
       <div className="overview">
         <section>
           <h2>Prompt</h2>
           <p className="prompt-block">{definition.prompt}</p>
-          <Collapsible className="criteria-disclosure" defaultOpen>
-            <CollapsibleTrigger>
-              Criteria{" "}
-              <span className="muted">{definition.criteria.length} checks</span>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <div className="table-scroll">
-                <Table fullWidth size="sm">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Criterion</TableHead>
-                      {models.map((model) => (
-                        <TableHead key={model}>
-                          <ModelKey value={model} />
-                        </TableHead>
-                      ))}
-                      <TableHead>Finished sessions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {definition.criteria.map((criterion, index) => (
-                      <TableRow key={criterion.id}>
-                        <TableCell>
-                          {index + 1}. {criterion.description}
-                        </TableCell>
+          {!groups.length && (
+            <Collapsible className="criteria-disclosure" defaultOpen>
+              <CollapsibleTrigger>
+                Criteria{" "}
+                <span className="muted">
+                  {definition.criteria.length} checks
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="table-scroll">
+                  <Table fullWidth size="sm">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Criterion</TableHead>
                         {models.map((model) => (
-                          <TableCell key={model}>
+                          <TableHead key={model}>
+                            <ModelKey value={model} />
+                          </TableHead>
+                        ))}
+                        <TableHead>Finished sessions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {definition.criteria.map((criterion, index) => (
+                        <TableRow key={criterion.id}>
+                          <TableCell>
+                            {index + 1}. {criterion.description}
+                          </TableCell>
+                          {models.map((model) => (
+                            <TableCell key={model}>
+                              <Acceptance
+                                decisions={criterionDecisions(
+                                  finished.filter(
+                                    (session) =>
+                                      `${session.harness}/${session.model}` ===
+                                      model,
+                                  ),
+                                  criterion.id,
+                                )}
+                              />
+                            </TableCell>
+                          ))}
+                          <TableCell>
                             <Acceptance
                               decisions={criterionDecisions(
-                                finished.filter(
-                                  (session) =>
-                                    `${session.harness}/${session.model}` ===
-                                    model,
-                                ),
+                                finished,
                                 criterion.id,
                               )}
                             />
                           </TableCell>
-                        ))}
-                        <TableCell>
-                          <Acceptance
-                            decisions={criterionDecisions(
-                              finished,
-                              criterion.id,
-                            )}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          )}
         </section>
         <EvalConfiguration
           {...(sessions[0]?.origin === "organic" && { recordedModels: models })}
@@ -308,15 +338,26 @@ export function EvalDetail({ id }: { id: string }) {
           snapshot={sessions[0]?.snapshot}
         />
       </div>
-      <ResponseOverrideList
-        title={
-          sessions.length
-            ? "Overrides used in this run"
-            : "Current response overrides"
-        }
-        rules={definition.responseOverrides}
-        servers={sessions[0]?.snapshot.mcps ?? resources?.mcps}
-      />
+      {armRules.length ? (
+        armRules.map((arm) => (
+          <ResponseOverrideList
+            key={arm.id}
+            title={`${arm.name} overrides`}
+            rules={arm.responseOverrides}
+            servers={sessions[0]?.snapshot.mcps ?? resources?.mcps}
+          />
+        ))
+      ) : (
+        <ResponseOverrideList
+          title={
+            sessions.length
+              ? "Overrides used in this run"
+              : "Current response overrides"
+          }
+          rules={definition.responseOverrides}
+          servers={sessions[0]?.snapshot.mcps ?? resources?.mcps}
+        />
+      )}
       {sessions.length > 0 && <UsageSummary sessions={sessions} />}
       <section className="section">
         <div className="section-heading">
@@ -338,7 +379,9 @@ export function EvalDetail({ id }: { id: string }) {
           <RequestState error={sessionsError} retry={refresh} />
         )}
       </section>
-      <RunComparison sessions={sessions} definition={definition} />
+      {!groups.length && (
+        <RunComparison sessions={sessions} definition={definition} />
+      )}
     </>
   );
 }

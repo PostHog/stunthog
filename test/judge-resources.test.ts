@@ -187,7 +187,10 @@ async function verifyJudgeResources() {
           title: "Test",
           installed: true,
           provider: "openrouter",
-          models: [{ id: "test-model", name: "Test" }],
+          models: [
+            { id: "test-model", name: "Test" },
+            { id: "test-2", name: "Second model" },
+          ],
           supportsMcp: true,
           judgeSupportsMcp,
         },
@@ -264,6 +267,131 @@ async function verifyJudgeResources() {
     assert.match(judge.prompt, /JUDGE-RUBRIC-TEXT/);
     assert.doesNotMatch(judge.prompt, /AGENT-SKILL-TEXT/);
     assert.doesNotMatch(agent.prompt, /JUDGE-RUBRIC-TEXT/);
+
+    const experimentArms = ["Baseline", "CLI docs", "Wizard docs"].map(
+      (name, index) => ({
+        name,
+        id: crypto.randomUUID(),
+        responseOverrides: index
+          ? [
+              {
+                id: crypto.randomUUID(),
+                target: { kind: "web" as const },
+                mode: "text" as const,
+                find: "Install",
+                replacement: name,
+                inputContains: "",
+                outputContains: "",
+                path: "",
+              },
+            ]
+          : [],
+      }),
+    );
+    const experiment = await evals.save(
+      {
+        ...input,
+        revision: revised.revision,
+        experimentArms,
+        models: [
+          { ...model, count: 2 },
+          { ...model, model: "test-2", count: 2 },
+        ],
+      },
+      evaluation.id,
+    );
+    calls.length = 0;
+    const experimentBatch = await starter.start(evaluation.id);
+    assert.equal(experimentBatch.sessionIds.length, 12);
+    const { id: _experimentId, ...config } = experiment;
+    const renamed = await evals.save(
+      {
+        ...config,
+        experimentArms: experimentArms.map((a) => ({
+          ...a,
+          name: `${a.name} renamed`,
+        })),
+      },
+      evaluation.id,
+    );
+    const selected = await starter.start(evaluation.id, {
+      revision: renamed.revision,
+      models: [1],
+    });
+    assert.equal(selected.sessionIds.length, 6);
+    for (let attempt = 0; attempt < 500; attempt++) {
+      if (
+        !(await db.session.count({
+          where: {
+            evalId: evaluation.id,
+            status: { in: ["queued", "judging", "running"] },
+          },
+        }))
+      )
+        break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const reopened = new Database();
+    try {
+      const restored = await new PrismaEvaluationRepository(reopened).find(
+        evaluation.id,
+      );
+      assert.deepEqual(
+        restored?.snapshot().experimentArms,
+        renamed.experimentArms,
+      );
+      assert.ok(renamed.experimentArms);
+      for (const [batchId, arms, expectedSize] of [
+        [experimentBatch.batchId, experimentArms, 12],
+        [selected.batchId, renamed.experimentArms, 6],
+      ] as const) {
+        const rows = await reopened.session.findMany({ where: { batchId } });
+        assert.equal(rows.length, expectedSize);
+        const groups = new Map<string, number>();
+        for (const row of rows) {
+          assert.equal(row.status, "completed", row.error ?? "");
+          const saved = row.snapshot as unknown as ExecutionSnapshot;
+          assert.ok(saved.experimentArm);
+          const arm = arms[saved.experimentArm.position];
+          assert.ok(arm);
+          assert.equal(saved.experimentArm?.name, arm.name);
+          assert.equal(saved.experimentArm?.id, arm.id);
+          assert.deepEqual(
+            calls.find((call) => call.label === row.id)?.responseOverrides,
+            arm.responseOverrides,
+          );
+          assert.deepEqual(saved.evaluation.judge, revised.judge);
+          const key = `${row.model}/${arm.id}`;
+          groups.set(key, (groups.get(key) ?? 0) + 1);
+        }
+        assert.deepEqual([...groups.values()], Array(expectedSize / 2).fill(2));
+      }
+    } finally {
+      await reopened.$disconnect();
+    }
+
+    const destination = renamed.experimentArms?.[0];
+    const rule = renamed.experimentArms?.[1]?.responseOverrides[0];
+    assert.ok(destination && rule);
+    await assert.rejects(
+      evals.addOverride(evaluation.id, rule),
+      /Select a current/,
+    );
+    await assert.rejects(
+      evals.addOverride(evaluation.id, rule, crypto.randomUUID()),
+      /Select a current/,
+    );
+    const added = await evals.addOverride(evaluation.id, rule, destination.id);
+    assert.equal(added.experimentArms?.[0]?.responseOverrides[0]?.id, rule.id);
+    assert.deepEqual(
+      added.experimentArms?.slice(1),
+      renamed.experimentArms?.slice(1),
+    );
+    const { id: legacyId, experimentArms: _arms, ...legacyUpdate } = added;
+    assert.deepEqual(
+      (await evals.save(legacyUpdate, legacyId)).experimentArms,
+      added.experimentArms,
+    );
 
     // A judge harness that cannot keep built-in tools off while allowing MCP rejects the run up front.
     judgeSupportsMcp = false;

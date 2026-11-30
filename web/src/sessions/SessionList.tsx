@@ -50,6 +50,7 @@ type Summary = Pick<
   | "branchCount"
   | "interceptedCalls"
 > & {
+  armName?: string | null | undefined;
   criteria: Session["snapshot"]["evaluation"]["criteria"];
   decisions: Pick<
     Session["decisions"][number],
@@ -211,6 +212,7 @@ function ResultTable({ filtered }: { filtered: Summary[] }) {
                   <TableCell>
                     <span className="status-note ph-no-capture">
                       {session.origin === "organic" ? "Organic" : "Synthetic"}
+                      {session.armName && <> · {session.armName}</>}
                       {session.memo && (
                         <Tooltip text={session.memo}>
                           <StatusIcon name="info" />
@@ -311,6 +313,7 @@ export function SessionsTable({ sessions }: { sessions: Session[] }) {
       <ResultTable
         filtered={filtered.map((row) => ({
           ...row,
+          armName: row.snapshot.experimentArm?.name,
           criteria: row.snapshot.evaluation.criteria,
         }))}
       />

@@ -14,6 +14,7 @@ export interface EditedSessionStart {
 }
 
 export interface ExecutionSnapshot {
+  experimentArm?: { id: string; name: string; position: number };
   agentSettings?: ModelSettingsData;
   editedStart?: {
     label: string;

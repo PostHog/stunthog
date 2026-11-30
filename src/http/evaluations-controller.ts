@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UploadedFile,
   UploadedFiles,
   UseInterceptors,
@@ -135,8 +136,12 @@ export class EvaluationsController {
   }
 
   @Post(":id/response-overrides")
-  addOverride(@Param("id") id: string, @Body() input: unknown) {
-    return this.evals.addOverride(id, ruleSchema.parse(input));
+  addOverride(
+    @Param("id") id: string,
+    @Body() input: unknown,
+    @Query("armId") armId?: string,
+  ) {
+    return this.evals.addOverride(id, ruleSchema.parse(input), armId);
   }
 
   @Post(":id/session-file")

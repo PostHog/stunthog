@@ -1,17 +1,24 @@
 import { IconGitBranch } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ResponseCapture } from "../../../src/overrides/domain/response-override.js";
 import {
   backgroundInstruction,
   initialPromptId,
 } from "../../../src/sessions/domain/trace-edit.js";
-import { api } from "../api.js";
-import { Notice } from "../components.js";
+import { api, useApi } from "../api.js";
+import { Choice } from "../Choice.js";
+import { Field, Notice } from "../components.js";
 import { ModelReference } from "../models/ModelReference.js";
 import { OverrideDialog } from "../overrides/OverrideDialog.js";
-import { LoadingState } from "../PageState.js";
-import type { Session } from "../types.js";
+import { LoadingState, RequestState } from "../PageState.js";
+import type { EvaluationData, Session } from "../types.js";
 import { BranchStartingPoint } from "./BranchStartingPoint.js";
 import { markdownText } from "./Markdown.js";
 import { type ThreadNode, threadLink } from "./SessionBranches.js";
@@ -344,7 +351,8 @@ export function LogPanel({
               }}
             >
               {creating?.entryId === entry.id && (
-                <OverrideDialog
+                <TraceOverride
+                  session={session}
                   inline
                   sample={creating.sample}
                   selection={creating.selection}
@@ -354,8 +362,6 @@ export function LogPanel({
                       title: s.title,
                     }))
                     .filter((s) => s.id)}
-                  evaluationTitle={session.eval.title}
-                  applyLabel="Save to evaluation"
                   onClose={() => {
                     setCreating((current) =>
                       current?.entryId === entry.id ? null : current,
@@ -366,13 +372,7 @@ export function LogPanel({
                     if (trigger?.getAttribute("aria-expanded") === "true")
                       trigger.focus({ preventScroll: true });
                   }}
-                  onApply={async (rule) => {
-                    await api(`/evals/${session.evalId}/response-overrides`, {
-                      method: "POST",
-                      body: JSON.stringify(rule),
-                    });
-                    setSaved(entry.id);
-                  }}
+                  onSaved={() => setSaved(entry.id)}
                 />
               )}
               {saved === entry.id && (
@@ -414,5 +414,47 @@ export function LogPanel({
         </section>
       </div>
     </div>
+  );
+}
+
+function TraceOverride({
+  session,
+  onSaved,
+  ...dialog
+}: Omit<ComponentProps<typeof OverrideDialog>, "onApply"> & {
+  session: Session;
+  onSaved: () => void;
+}) {
+  const { data, error, refresh } = useApi<EvaluationData>(
+    `/evals/${session.evalId}`,
+  );
+  const [chosen, setChosen] = useState(session.snapshot.experimentArm?.id);
+  if (!data) return <RequestState error={error} retry={refresh} />;
+  const arms = data.experimentArms ?? [];
+  const arm = arms.find((a) => a.id === chosen) ?? arms[0];
+  return (
+    <>
+      {arm && (
+        <Field label="Save override to arm">
+          <Choice
+            value={arm.id}
+            onValueChange={setChosen}
+            options={arms.map((a) => ({ value: a.id, label: a.name }))}
+          />
+        </Field>
+      )}
+      <OverrideDialog
+        {...dialog}
+        evaluationTitle={arm ? `${data.title} · ${arm.name}` : data.title}
+        applyLabel={arm ? "Save to arm" : "Save to evaluation"}
+        onApply={async (rule) => {
+          await api(
+            `/evals/${session.evalId}/response-overrides${arm ? `?armId=${encodeURIComponent(arm.id)}` : ""}`,
+            { method: "POST", body: JSON.stringify(rule) },
+          );
+          onSaved();
+        }}
+      />
+    </>
   );
 }

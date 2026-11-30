@@ -7,6 +7,28 @@ import { ModelSettings, type ModelSettingsData } from "./model-settings.js";
 // MCP tool names: 1-128 letters, digits, underscores, hyphens, or dots.
 export const mcpToolName = z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/);
 
+// The first arm is the control. An empty list selects open-ended evaluation.
+export const experimentArmsSchema = z
+  .array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string().trim().min(1, "Enter an arm name.").max(80),
+      responseOverrides: rulesSchema,
+    }),
+  )
+  .refine((arms) => arms.length !== 1, "Add a variant to the experiment.")
+  .refine(
+    (arms) => new Set(arms.map((a) => a.id)).size === arms.length,
+    "Arm IDs must be unique.",
+  )
+  .refine(
+    (arms) =>
+      new Set(arms.map((a) => a.name.toLowerCase())).size === arms.length,
+    "Give each arm a different name.",
+  );
+
+export type ExperimentArm = z.infer<typeof experimentArmsSchema>[number];
+
 const schema = z
   .object({
     id: z.string().uuid(),
@@ -17,6 +39,7 @@ const schema = z
       .min(1),
     environmentId: z.string().uuid().nullable(),
     personaId: z.string().uuid().nullable(),
+    experimentArms: experimentArmsSchema.optional(),
     responseOverrides: rulesSchema.optional(),
     skillIds: z.array(z.string().uuid()),
     mcpIds: z.array(z.string().uuid()),
@@ -56,8 +79,14 @@ export class Evaluation {
       (model) => ModelSettings.create(model).value,
     );
 
+    const arms = data.experimentArms ?? [];
+    if (arms.length && data.responseOverrides?.length)
+      throw new Error("Configure response overrides on each experiment arm.");
     if (
-      data.responseOverrides?.some(
+      [
+        ...(data.responseOverrides ?? []),
+        ...arms.flatMap((arm) => arm.responseOverrides),
+      ].some(
         (rule) =>
           rule.target.kind === "mcp" &&
           !data.mcpIds.includes(rule.target.serverId),
@@ -71,7 +100,11 @@ export class Evaluation {
     )
       throw new Error("Criterion IDs must be unique.");
 
-    if (models.reduce((count, model) => count + model.count, 0) > 100)
+    if (
+      models.reduce((count, model) => count + model.count, 0) *
+        (arms.length || 1) >
+      100
+    )
       throw new Error(
         "An evaluation cannot start more than 100 sessions at once.",
       );
@@ -98,6 +131,14 @@ export class Evaluation {
 
     return Evaluation.create({
       ...data,
+      experimentArms: data.experimentArms?.map((arm) => ({
+        ...arm,
+        id: randomUUID(),
+        responseOverrides: arm.responseOverrides.map((rule) => ({
+          ...rule,
+          id: randomUUID(),
+        })),
+      })),
       responseOverrides: data.responseOverrides?.map((rule) => ({
         ...rule,
         id: randomUUID(),

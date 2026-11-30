@@ -78,12 +78,13 @@ export function EvalConfiguration({
                   ? `${definition.mcpIds.length} selected`
                   : "None")}
             </dd>
-            {!!definition.responseOverrides?.length && (
-              <>
-                <dt>Response overrides</dt>
-                <dd>{definition.responseOverrides.length}</dd>
-              </>
-            )}
+            {!snapshot?.experimentArm &&
+              !!definition.responseOverrides?.length && (
+                <>
+                  <dt>Response overrides</dt>
+                  <dd>{definition.responseOverrides.length}</dd>
+                </>
+              )}
             <dt>Session models</dt>
             {!definition.models.length && <dd>None</dd>}
             {definition.models.map((model, index) => (

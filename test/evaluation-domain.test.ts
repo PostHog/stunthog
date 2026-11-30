@@ -122,3 +122,48 @@ test("a valid judgment preserves the agent execution failure", () => {
   assert.equal(session.snapshot().error, "Harness failed at startup.");
   assert.equal(session.snapshot().judgment?.decisions.length, 1);
 });
+
+test("experiment arms validate names, identities and the full run size", () => {
+  const data = evaluation().snapshot();
+  const control = {
+    id: crypto.randomUUID(),
+    name: "Control",
+    responseOverrides: [],
+  };
+  const variant = { ...control, id: crypto.randomUUID(), name: "Variant A" };
+  const experimentArms = [control, variant];
+  assert.throws(
+    () => Evaluation.restore({ ...data, experimentArms: [control] }),
+    /Add a variant/,
+  );
+  assert.throws(
+    () =>
+      Evaluation.restore({
+        ...data,
+        experimentArms: [control, { ...variant, name: " CONTROL " }],
+      }),
+    /different name/,
+  );
+  assert.throws(
+    () =>
+      Evaluation.restore({
+        ...data,
+        experimentArms: [control, { ...variant, id: control.id }],
+      }),
+    /unique/,
+  );
+  assert.throws(
+    () =>
+      Evaluation.restore({
+        ...data,
+        experimentArms,
+        models: data.models.map((m) => ({ ...m, count: 51 })),
+      }),
+    /100 sessions/,
+  );
+  const original = Evaluation.restore({ ...data, experimentArms });
+  assert.notEqual(
+    original.duplicate().snapshot().experimentArms?.[0]?.id,
+    control.id,
+  );
+});
