@@ -46,31 +46,31 @@ export function RunProgress({ sessions }: { sessions: { status: string }[] }) {
           {finished} / {total} sessions finished
         </span>
       </div>
-      <Progress
-        className="my-3"
-        variant={interrupted ? "warning" : finishedRun ? "success" : "info"}
-        value={finished}
-        max={total}
-        aria-label="Finished sessions"
-        aria-valuetext={`${finished} of ${total} sessions finished`}
-      />
-      <div className="run-progress-counts">
-        {Object.entries(counts)
-          .filter(([, count]) => count > 0)
-          .map(([state, count]) => (
-            <span key={state}>
-              <Status value={state} />
-              <strong>{count}</strong>
-            </span>
-          ))}
-      </div>
-      <p className="section-note">
-        {active
-          ? "Updates automatically. Acceptance includes finished sessions only."
-          : finishedRun
-            ? "Execution is finished. Review the criteria below for acceptance."
-            : "Some session states are unavailable."}
-      </p>
+      {tone !== "complete" && (
+        <>
+          <Progress
+            className="my-3"
+            variant={interrupted ? "warning" : finishedRun ? "success" : "info"}
+            value={finished}
+            max={total}
+            aria-label="Finished sessions"
+            aria-valuetext={`${finished} of ${total} sessions finished`}
+          />
+          <div className="run-progress-counts">
+            {Object.entries(counts)
+              .filter(([, count]) => count > 0)
+              .map(([state, count]) => (
+                <span key={state}>
+                  <Status value={state} />
+                  <strong>{count}</strong>
+                </span>
+              ))}
+          </div>
+          {active && (
+            <p className="section-note">Results update as sessions finish.</p>
+          )}
+        </>
+      )}
     </section>
   );
 }

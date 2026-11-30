@@ -1,3 +1,4 @@
+import { IconPlug, IconRefresh } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { useEffect, useState } from "react";
 import { useApi } from "../api.js";
@@ -24,17 +25,20 @@ export function McpConnection({ id }: { id: string }) {
       </output>
       {data?.status === "authorization" && (
         <Button
+          variant="outline"
           type="button"
           onClick={() => {
             setFailure("");
             void connectMcp(id).catch((err) => setFailure(String(err)));
           }}
         >
+          <IconPlug aria-hidden="true" />
           Connect
         </Button>
       )}
       {(error || data?.status === "unavailable") && (
-        <Button type="button" onClick={refresh}>
+        <Button variant="outline" type="button" onClick={refresh}>
+          <IconRefresh aria-hidden="true" />
           Check connection
         </Button>
       )}

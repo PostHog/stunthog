@@ -85,6 +85,7 @@ export class SessionWorker {
           workspace,
           signal,
           adapter.id,
+          session.id,
         );
 
         const skills = snapshot.skills.map((_, index) =>

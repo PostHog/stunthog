@@ -1,5 +1,6 @@
 import { StreamLanguage } from "@codemirror/language";
 import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
+import { IconCheck, IconX } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import CodeMirror, { EditorView } from "@uiw/react-codemirror";
 import { useState } from "react";
@@ -56,6 +57,7 @@ export function DockerfileEditorDialog({
       <div className="dialog-actions">
         <span className="muted">Changes apply when you select Apply.</span>
         <Button type="button" onClick={onClose}>
+          <IconX aria-hidden="true" />
           Cancel
         </Button>
         <Button
@@ -64,6 +66,7 @@ export function DockerfileEditorDialog({
           disabled={!draft.trim()}
           onClick={() => onApply(draft)}
         >
+          <IconCheck aria-hidden="true" />
           Apply Dockerfile
         </Button>
       </div>

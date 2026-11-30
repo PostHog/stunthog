@@ -1,3 +1,4 @@
+import { IconClock } from "@posthog/icons";
 import {
   Collapsible,
   CollapsibleContent,
@@ -9,9 +10,11 @@ import {
   TableHeader,
   TableRow,
 } from "@posthog/quill";
-import { duration, money, number } from "../components.js";
+import { CardHeading, duration, money, number } from "../components.js";
 import { ModelKey } from "../models/ModelReference.js";
 import type { Session } from "../types.js";
+
+import { isActive } from "./session-filters.js";
 
 export function UsageSummary({ sessions }: { sessions: Session[] }) {
   const groups = new Map<
@@ -80,17 +83,24 @@ export function UsageSummary({ sessions }: { sessions: Session[] }) {
   const starts = sessions.map((session) =>
     new Date(session.startedAt ?? session.createdAt).getTime(),
   );
-  const ends = sessions.map((session) =>
-    session.finishedAt ? new Date(session.finishedAt).getTime() : Date.now(),
-  );
-  const elapsed = sessions.length ? Math.max(...ends) - Math.min(...starts) : 0;
+  const elapsed =
+    sessions.length && sessions.every((s) => s.finishedAt || isActive(s))
+      ? Math.max(
+          ...sessions.map((s) =>
+            s.finishedAt ? new Date(s.finishedAt).getTime() : Date.now(),
+          ),
+        ) - Math.min(...starts)
+      : null;
 
   return (
-    <section className="section">
-      <h2>Run statistics</h2>
+    <section className="panel">
+      <CardHeading icon={IconClock} title="Run statistics" />
       <div className="stats-row">
         <span>
-          Elapsed <strong>{duration(elapsed)}</strong>
+          Elapsed{" "}
+          <strong>
+            {elapsed === null ? "Unavailable" : duration(elapsed)}
+          </strong>
         </span>
         <span>
           Tokens <strong>{measured ? number(total) : "Unavailable"}</strong>
@@ -108,61 +118,65 @@ export function UsageSummary({ sessions }: { sessions: Session[] }) {
         {sessions.every((s) => s.origin === "organic")
           ? "Usage covers the judge for this import."
           : "Includes task agents and judges."}{" "}
-        Cost available for {priced}/{executions} executions. Missing usage is
-        not zero usage. Provider prices can differ from these estimates.
+        {executions > 0
+          ? `Providers reported a cost for ${priced} of ${executions} executions. Actual charges can differ.`
+          : "No usage records are available."}
       </p>
-      <Collapsible>
-        <CollapsibleTrigger>Usage by harness and model</CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="table-scroll">
-            <Table fullWidth size="sm">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Harness / model</TableHead>
-                  <TableHead>Executions</TableHead>
-                  <TableHead>Input</TableHead>
-                  <TableHead>Output</TableHead>
-                  <TableHead>Cached</TableHead>
-                  <TableHead>Total tokens</TableHead>
-                  <TableHead>Estimated USD</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {[...groups.entries()].map(([key, value]) => (
-                  <TableRow key={key}>
-                    <TableCell>
-                      <ModelKey value={key} />
-                    </TableCell>
-                    <TableCell>{value.executions}</TableCell>
-                    <TableCell>
-                      {value.measured ? number(value.input) : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {value.measured ? number(value.output) : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {value.measured ? number(value.cache) : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {value.measured ? number(value.total) : "Unavailable"}
-                      {value.measured > 0 &&
-                        value.measured < value.executions && (
-                          <small>Partial usage</small>
-                        )}
-                    </TableCell>
-                    <TableCell>
-                      {value.priced ? money(value.cost) : "Unavailable"}
-                      {value.priced > 0 && value.priced < value.executions && (
-                        <small>Partial cost</small>
-                      )}
-                    </TableCell>
+      {groups.size > 0 && (
+        <Collapsible>
+          <CollapsibleTrigger>Usage by harness and model</CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="table-scroll">
+              <Table fullWidth size="sm">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Harness / model</TableHead>
+                    <TableHead>Executions</TableHead>
+                    <TableHead>Input</TableHead>
+                    <TableHead>Output</TableHead>
+                    <TableHead>Cached</TableHead>
+                    <TableHead>Total tokens</TableHead>
+                    <TableHead>Estimated USD</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+                </TableHeader>
+                <TableBody>
+                  {[...groups.entries()].map(([key, value]) => (
+                    <TableRow key={key}>
+                      <TableCell>
+                        <ModelKey value={key} />
+                      </TableCell>
+                      <TableCell>{value.executions}</TableCell>
+                      <TableCell>
+                        {value.measured ? number(value.input) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {value.measured ? number(value.output) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {value.measured ? number(value.cache) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {value.measured ? number(value.total) : "Unavailable"}
+                        {value.measured > 0 &&
+                          value.measured < value.executions && (
+                            <small>Partial usage</small>
+                          )}
+                      </TableCell>
+                      <TableCell>
+                        {value.priced ? money(value.cost) : "Unavailable"}
+                        {value.priced > 0 &&
+                          value.priced < value.executions && (
+                            <small>Partial cost</small>
+                          )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </section>
   );
 }

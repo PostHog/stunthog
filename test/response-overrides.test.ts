@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -26,6 +26,7 @@ import {
 } from "../src/overrides/domain/shell-commands.js";
 import { deliverResponse } from "../src/overrides/infrastructure/deliver.js";
 import { prepareResponseTools } from "../src/overrides/infrastructure/native-tools.js";
+import { relaySource } from "../src/overrides/infrastructure/relay-source.js";
 import { DefaultWorkspaceRuntimeFactory } from "../src/sessions/infrastructure/workspace-runtime-factory.js";
 import { fixture } from "./fixture.js";
 
@@ -56,6 +57,141 @@ const shellRule: ResponseRule = {
   find: "original",
   replacement: "modified",
 };
+
+test("native Docker sessions route saved loopback HTTP MCPs through the host, including override relays", async () => {
+  const f = await fixture();
+  const urls = [
+    "http://localhost:8787/mcp?org=1",
+    "http://127.0.0.1:8788/mcp",
+    "http://[::1]:8789/mcp",
+    "https://example.com/localhost",
+    "http://127.example.com/mcp",
+  ];
+  const settings = {
+    harness: "codex",
+    model: "test",
+    effort: "low",
+    count: 1,
+    maxTurns: 1,
+    timeoutSeconds: 30,
+  } as const;
+  const input: HarnessInput = {
+    ...settings,
+    settings,
+    label: "agent",
+    workspace: f.workspace,
+    directory: join(f.root, "agent"),
+    prompt: "test",
+    skills: [],
+    tools: [],
+    timeout: 30,
+    signal: new AbortController().signal,
+    onRawEvent: async () => {},
+    mcps: urls.map((url, index) => ({
+      id: index === 0 ? id : crypto.randomUUID(),
+      url,
+      command: "",
+      arguments: [],
+      title: "Docs",
+      accessToken: "test-token",
+    })),
+  };
+  const runtime = {
+    kind: "docker",
+    process: async (command) => command,
+    shell: async () => ({ exitCode: 0 }),
+    close: async () => {},
+  } satisfies NonNullable<HarnessInput["runtime"]>;
+  try {
+    const direct = await prepareResponseTools({ ...input, runtime });
+    assert.deepEqual(
+      direct.input.mcps?.map((server) => server.url),
+      [
+        "http://host.docker.internal:8787/mcp?org=1",
+        "http://host.docker.internal:8788/mcp",
+        "http://host.docker.internal:8789/mcp",
+        ...urls.slice(3),
+      ],
+    );
+    const local = await prepareResponseTools(input);
+    assert.deepEqual(
+      local.input.mcps?.map((server) => server.url),
+      urls,
+    );
+    const intercepted = await prepareResponseTools({
+      ...input,
+      runtime,
+      responseOverrides: [mcpRule],
+    });
+    try {
+      const relay = intercepted.input.mcps?.[0];
+      const path = relay?.arguments[1];
+      assert.ok(path);
+      const config = await readFile(path, "utf8");
+      assert.equal(JSON.parse(config).server.url, direct.input.mcps?.[0]?.url);
+      assert.equal(relay?.accessToken, "test-token");
+      assert.doesNotMatch(config, /test-token/);
+    } finally {
+      await intercepted.finish();
+    }
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("MCP handshake errors identify the host and hide private URLs and upstream bodies", async () => {
+  const f = await fixture();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response("private upstream diagnostic", { status: 401 }),
+  });
+  const host = server.url.host;
+  const relay = join(f.root, "relay.cjs");
+  const config = join(f.root, "config.json");
+  async function handshakeError() {
+    const client = new Client({ name: "test", version: "1" });
+    try {
+      await client.connect(
+        new StdioClientTransport({
+          command: "node",
+          args: [relay, config],
+          stderr: "pipe",
+        }),
+      );
+    } finally {
+      await client.close();
+    }
+  }
+  try {
+    await writeFile(relay, await relaySource());
+    await writeFile(
+      config,
+      JSON.stringify({
+        rules: [],
+        server: {
+          id,
+          command: "",
+          arguments: [],
+          url: `http://${host}/private?token=secret`,
+          tokenVariable: "FIXTURE_MCP_TOKEN",
+        },
+      }),
+    );
+    await assert.rejects(handshakeError, (error: Error) => {
+      assert.ok(
+        error.message.endsWith(`The MCP server at ${host} returned HTTP 401.`),
+      );
+      assert.doesNotMatch(error.message, /private|secret/);
+      return true;
+    });
+    await server.stop(true);
+    await assert.rejects(handshakeError, /refused the connection/);
+  } finally {
+    await server.stop(true);
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
 
 test("shell rules match complete commands inside batches and keep quoted text and here-documents intact", async () => {
   const cmd = "grep posthog package.json";

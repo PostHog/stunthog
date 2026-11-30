@@ -1,3 +1,10 @@
+import {
+  IconArrowLeft,
+  IconCheck,
+  IconChevronDown,
+  IconPencil,
+  IconX,
+} from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import { useEffect, useState } from "react";
 import type {
@@ -131,9 +138,15 @@ export function PreviousCalls({
             className="override-footer-start"
             onClick={onManual}
           >
+            <IconPencil aria-hidden="true" />
             Write a rule manually
           </Button>
           <Button type="button" onClick={onClose}>
+            {returning ? (
+              <IconArrowLeft aria-hidden="true" />
+            ) : (
+              <IconX aria-hidden="true" />
+            )}
             {returning ? "Back to editor" : "Cancel"}
           </Button>
           <Button
@@ -142,6 +155,7 @@ export function PreviousCalls({
             disabled={!call || call.output === null}
             onClick={() => call && onChoose(call)}
           >
+            <IconCheck aria-hidden="true" />
             {call && !call.target ? "Use as sample" : "Use this call"}
           </Button>
         </>
@@ -239,6 +253,7 @@ export function PreviousCalls({
               variant="outline"
               onClick={() => setPage(next)}
             >
+              <IconChevronDown aria-hidden="true" />
               Show more calls
             </Button>
           )}

@@ -1,3 +1,4 @@
+import { IconRefresh } from "@posthog/icons";
 import { Button, TooltipProvider } from "@posthog/quill";
 import { PostHogErrorBoundary, PostHogProvider } from "@posthog/react";
 import { createRoot } from "react-dom/client";
@@ -17,7 +18,9 @@ async function main() {
           <main className="empty">
             <h1>Something went wrong</h1>
             <p>The error was reported. Reload the screen to try again.</p>
-            <Button onClick={resetError}>Try again</Button>
+            <Button variant="outline" onClick={resetError}>
+              <IconRefresh aria-hidden="true" /> Try again
+            </Button>
           </main>
         )}
       >

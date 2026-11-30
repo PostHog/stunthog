@@ -1,3 +1,4 @@
+import { IconLock, IconTrash } from "@posthog/icons";
 import { Badge, Button } from "@posthog/quill";
 import type { Credential } from "../types.js";
 import { providerInfo } from "./provider-info.js";
@@ -47,10 +48,12 @@ export function CredentialRow({
           variant={credential.configured ? "outline" : "primary"}
           onClick={onEdit}
         >
+          <IconLock aria-hidden="true" />
           {saved ? "Replace key" : environment ? "Override key" : "Add key"}
         </Button>
         {saved && (
           <Button variant="destructive-outline" onClick={onRemove}>
+            <IconTrash aria-hidden="true" />
             Remove
           </Button>
         )}

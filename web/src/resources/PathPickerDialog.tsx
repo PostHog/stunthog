@@ -1,3 +1,4 @@
+import { IconCheck, IconFolderOpen, IconX } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -74,6 +75,7 @@ export function PathPickerDialog({
             onChange={(event) => setPath(event.target.value)}
           />
           <Button type="submit" disabled={loading}>
+            <IconFolderOpen aria-hidden="true" />
             Open
           </Button>
         </div>
@@ -131,10 +133,12 @@ export function PathPickerDialog({
               variant="primary"
               onClick={() => onChoose(listing.path)}
             >
+              <IconCheck aria-hidden="true" />
               Choose this folder
             </Button>
           )}
           <Button type="button" onClick={onClose}>
+            <IconX aria-hidden="true" />
             Cancel
           </Button>
         </div>

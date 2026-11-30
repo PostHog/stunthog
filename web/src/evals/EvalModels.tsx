@@ -1,6 +1,14 @@
+import {
+  IconCheckCircle,
+  IconPlus,
+  IconTerminal,
+  IconTrash,
+  IconUpload,
+} from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { useState } from "react";
 import { maxSessionFilesPerUpload } from "../../../src/sessions/domain/session-file.js";
+import { CardHeading } from "../components.js";
 import type { EvalDraft, Harness } from "../types.js";
 import {
   LoadSessionDialog,
@@ -31,50 +39,56 @@ export function EvalModels<T extends Pick<EvalDraft, "models" | "judge">>({
 
   return (
     <>
-      <section className="eval-model-section">
-        <div className="section-heading">
-          <h2>
-            {recordings ? (
+      <section
+        className="eval-model-section"
+        data-editor-section="eval-models"
+        tabIndex={-1}
+      >
+        <CardHeading
+          icon={IconTerminal}
+          title={
+            recordings ? (
               "Agent sessions"
             ) : (
               <>
                 Session models{" "}
                 <span className="muted">({value.models.length})</span>
               </>
-            )}
-          </h2>
-          <div className="actions">
-            {recordings && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={recordings.files.length >= maxSessionFilesPerUpload}
-                onClick={() => setAddingFile(true)}
-              >
-                Load session file
-              </Button>
-            )}
+            )
+          }
+          description={
+            recordings ? (
+              <>
+                Add models for synthetic sessions or load files for organic
+                sessions. New evaluations use your{" "}
+                <a href="#settings">default models</a>.
+              </>
+            ) : (
+              "Choose the models that will perform the task."
+            )
+          }
+        >
+          {recordings && (
             <Button
               type="button"
               variant="outline"
-              disabled={!harnesses.length}
-              onClick={() => setEditing("new")}
+              disabled={recordings.files.length >= maxSessionFilesPerUpload}
+              onClick={() => setAddingFile(true)}
             >
-              Add model
+              <IconUpload aria-hidden="true" />
+              Load session file
             </Button>
-          </div>
-        </div>
-        <p className="muted">
-          {recordings ? (
-            <>
-              Load files for organic sessions. Add models for synthetic
-              sessions. Models and judge start from your{" "}
-              <a href="#settings">evaluation defaults</a>.
-            </>
-          ) : (
-            "Choose the models that will perform the task."
           )}
-        </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!harnesses.length}
+            onClick={() => setEditing("new")}
+          >
+            <IconPlus aria-hidden="true" />
+            Add model
+          </Button>
+        </CardHeading>
         {!value.models.length && !recordings?.files.length && (
           <div className="model-selection-empty">
             <strong>
@@ -114,6 +128,7 @@ export function EvalModels<T extends Pick<EvalDraft, "models" | "judge">>({
                 <p className="muted">Organic{memo && <> · {memo}</>}</p>
               </div>
               <Button
+                variant="destructive-outline"
                 type="button"
                 aria-label={`Remove ${file.name}`}
                 onClick={() =>
@@ -122,6 +137,7 @@ export function EvalModels<T extends Pick<EvalDraft, "models" | "judge">>({
                   )
                 }
               >
+                <IconTrash aria-hidden="true" />
                 Remove
               </Button>
             </div>
@@ -143,9 +159,18 @@ export function EvalModels<T extends Pick<EvalDraft, "models" | "judge">>({
           />
         )}
       </section>
-      <section className="eval-model-section">
-        <div className="section-heading">
-          <h2>Judge</h2>
+      <section
+        className="eval-model-section"
+        data-editor-section="eval-judge"
+        tabIndex={-1}
+      >
+        <CardHeading
+          icon={IconCheckCircle}
+          title="Judge"
+          description={
+            "The judge checks each session against your criteria. Its usage adds to the session cost."
+          }
+        >
           {!value.judge && (
             <Button
               type="button"
@@ -153,14 +178,11 @@ export function EvalModels<T extends Pick<EvalDraft, "models" | "judge">>({
               disabled={!harnesses.length}
               onClick={() => setEditing("judge")}
             >
+              <IconPlus aria-hidden="true" />
               Add judge
             </Button>
           )}
-        </div>
-        <p className="muted">
-          This model checks each session against your criteria. Its usage adds
-          to the session cost.
-        </p>
+        </CardHeading>
         {value.judge ? (
           <ModelSummary
             value={value.judge}

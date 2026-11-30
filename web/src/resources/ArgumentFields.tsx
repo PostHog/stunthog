@@ -1,3 +1,4 @@
+import { IconPlus, IconTrash } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 export function ArgumentFields({
   value,
@@ -26,22 +27,26 @@ export function ArgumentFields({
             }
           />
           <Button
+            variant="destructive-outline"
             type="button"
             aria-label={`Remove argument ${index + 1}`}
             onClick={() =>
               onChange(value.filter((_, position) => position !== index))
             }
           >
+            <IconTrash aria-hidden="true" />
             Remove
           </Button>
         </div>
       ))}
       <Button
+        variant="outline"
         type="button"
         onClick={() =>
           onChange([...value, { id: crypto.randomUUID(), value: "" }])
         }
       >
+        <IconPlus aria-hidden="true" />
         Add argument
       </Button>
     </fieldset>

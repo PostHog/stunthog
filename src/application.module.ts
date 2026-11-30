@@ -43,10 +43,12 @@ import { SessionRepository } from "./sessions/domain/session-repository.js";
 import { WorkspaceRuntimeFactory } from "./sessions/domain/workspace-runtime.js";
 import { WorkspaceStore } from "./sessions/domain/workspace-store.js";
 import { ArtifactStore } from "./sessions/infrastructure/artifact-store.js";
+import { LocalDockerResources } from "./sessions/infrastructure/docker-resources.js";
 import { NativePreviewModel } from "./sessions/infrastructure/native-preview-model.js";
 import { PrismaSessionRepository } from "./sessions/infrastructure/prisma-session-repository.js";
 import { DefaultWorkspaceRuntimeFactory } from "./sessions/infrastructure/workspace-runtime-factory.js";
 import { SettingsService } from "./settings/application/settings-service.js";
+import { DockerResources } from "./settings/domain/docker-resources.js";
 import { SettingsRepository } from "./settings/domain/settings-repository.js";
 import { PrismaSettingsRepository } from "./settings/infrastructure/prisma-settings-repository.js";
 
@@ -74,6 +76,7 @@ import { PrismaSettingsRepository } from "./settings/infrastructure/prisma-setti
     SessionWorker,
     SessionQueue,
     SettingsService,
+    { provide: DockerResources, useClass: LocalDockerResources },
     StartSessions,
     { provide: HarnessRegistry, useClass: DefaultHarnessRegistry },
     { provide: ResourceRepository, useClass: PrismaCatalog },

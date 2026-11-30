@@ -1,3 +1,4 @@
+import { IconPencil, IconTrash } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { ModelReference } from "../models/ModelReference.js";
 import type { ModelSettingsData } from "../types.js";
@@ -34,14 +35,17 @@ export function ModelSummary({
       )}
       <div className="actions">
         <Button type="button" aria-label={label} onClick={onEdit}>
+          <IconPencil aria-hidden="true" />
           Edit
         </Button>
         {onRemove && (
           <Button
+            variant="destructive-outline"
             type="button"
             aria-label={label.replace("Edit", "Remove")}
             onClick={onRemove}
           >
+            <IconTrash aria-hidden="true" />
             Remove
           </Button>
         )}

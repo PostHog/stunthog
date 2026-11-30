@@ -1,3 +1,4 @@
+import { IconLock, IconRefresh } from "@posthog/icons";
 import {
   Button,
   Collapsible,
@@ -31,9 +32,14 @@ export function HarnessesPage() {
         <Button
           nativeButton={false}
           variant="outline"
-          render={<a href="#credentials">Manage API keys</a>}
+          render={
+            <a href="#credentials">
+              <IconLock aria-hidden="true" /> Manage API keys
+            </a>
+          }
         />
         <Button
+          variant="outline"
           type="button"
           disabled={loading || credentials.loading}
           onClick={() => {
@@ -41,7 +47,11 @@ export function HarnessesPage() {
             credentials.refresh();
           }}
         >
-          {(loading || credentials.loading) && <StatusIcon name="spinner" />}
+          {loading || credentials.loading ? (
+            <StatusIcon name="spinner" />
+          ) : (
+            <IconRefresh aria-hidden="true" />
+          )}
           {loading || credentials.loading ? "Checking…" : "Refresh status"}
         </Button>
       </PageTitle>
@@ -56,75 +66,77 @@ export function HarnessesPage() {
       ) : (
         <>
           <Notice error={error} />
-          <div className="table-scroll">
-            <Table fullWidth size="sm">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Harness</TableHead>
-                  <TableHead>Installation</TableHead>
-                  <TableHead>API key</TableHead>
-                  <TableHead>Models</TableHead>
-                  <TableHead>MCP support</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.map((harness) => {
-                  const key = credentials.data?.find(
-                    (item) => item.provider === harness.provider,
-                  );
+          <div className="panel list-panel">
+            <div className="table-scroll">
+              <Table fullWidth size="sm">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Harness</TableHead>
+                    <TableHead>Installation</TableHead>
+                    <TableHead>API key</TableHead>
+                    <TableHead>Models</TableHead>
+                    <TableHead>MCP support</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.map((harness) => {
+                    const key = credentials.data?.find(
+                      (item) => item.provider === harness.provider,
+                    );
 
-                  return (
-                    <TableRow key={harness.id}>
-                      <TableCell>
-                        <span className="model-reference">
-                          <HarnessIcon harness={harness.id} />
-                          {harness.title}
-                        </span>
-                      </TableCell>
-                      <TableCell
-                        className={harness.installed ? "pass" : "fail"}
-                      >
-                        {harness.installed ? "Installed" : "Not installed"}
-                        {!harness.installed && (
+                    return (
+                      <TableRow key={harness.id}>
+                        <TableCell>
+                          <span className="model-reference">
+                            <HarnessIcon harness={harness.id} />
+                            {harness.title}
+                          </span>
+                        </TableCell>
+                        <TableCell
+                          className={harness.installed ? "pass" : "fail"}
+                        >
+                          {harness.installed ? "Installed" : "Not installed"}
+                          {!harness.installed && (
+                            <small>
+                              Install {harness.title}. Then refresh this page.
+                            </small>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <span className={key?.configured ? "pass" : "muted"}>
+                            {key
+                              ? key.configured
+                                ? "Configured"
+                                : "Missing key"
+                              : "Not checked"}
+                          </span>
                           <small>
-                            Install {harness.title}. Then refresh this page.
+                            <a href="#credentials">
+                              {providerInfo[harness.provider]?.name ??
+                                harness.provider}{" "}
+                              settings
+                            </a>
                           </small>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <span className={key?.configured ? "pass" : "muted"}>
-                          {key
-                            ? key.configured
-                              ? "Configured"
-                              : "Missing key"
-                            : "Not checked"}
-                        </span>
-                        <small>
-                          <a href="#credentials">
-                            {providerInfo[harness.provider]?.name ??
-                              harness.provider}{" "}
-                            settings
-                          </a>
-                        </small>
-                      </TableCell>
-                      <TableCell>
-                        <HarnessModels harness={harness} />
-                      </TableCell>
-                      <TableCell>
-                        {harness.supportsMcp
-                          ? "Supported (stdio)"
-                          : "Not supported"}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </TableCell>
+                        <TableCell>
+                          <HarnessModels harness={harness} />
+                        </TableCell>
+                        <TableCell>
+                          {harness.supportsMcp
+                            ? "Supported (stdio)"
+                            : "Not supported"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            <p className="section-note">
+              Once your harness and key are configured,{" "}
+              <a href="#evals/new">create an evaluation</a>.
+            </p>
           </div>
-          <p className="section-note">
-            Once your harness and key are configured,{" "}
-            <a href="#evals/new">create an evaluation</a>.
-          </p>
         </>
       )}
     </>

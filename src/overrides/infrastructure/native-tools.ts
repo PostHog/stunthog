@@ -35,7 +35,22 @@ const captureSchema = z.object({
   ruleId: z.string().uuid().optional(),
   error: z.string().optional(),
 });
+function dockerMcpServer(server: McpServer): McpServer {
+  if (!server.url) return server;
+  const url = new URL(server.url);
+  if (
+    url.protocol !== "http:" ||
+    !/^(?:localhost\.?|127(?:\.\d+){3}|\[::1\])$/.test(url.hostname)
+  )
+    return server;
+  url.hostname = "host.docker.internal";
+  return { ...server, url: url.href };
+}
+
 export async function prepareResponseTools(input: HarnessInput) {
+  // Native clients and their relays connect inside Docker. OAuth uses the saved URL on the host.
+  if (input.runtime?.kind === "docker" && input.mcps)
+    input = { ...input, mcps: input.mcps.map(dockerMcpServer) };
   const rules = input.responseOverrides ?? [];
   const web = rules.some((rule) => rule.target.kind === "web");
   const shell = rules.filter((rule) => rule.target.kind === "shell");

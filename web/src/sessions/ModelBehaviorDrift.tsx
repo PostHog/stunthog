@@ -1,3 +1,5 @@
+import { IconArrowRight } from "@posthog/icons";
+import { Button } from "@posthog/quill";
 import type { Session } from "../types.js";
 import { isActive } from "./session-filters.js";
 import type { TranscriptEntry } from "./transcript/types.js";
@@ -55,13 +57,16 @@ export function ModelBehaviorDrift({
               <li key={callId}>
                 <strong>{outcomes[outcome]}</strong>
                 {entry ? (
-                  <button
+                  <Button
+                    size="inline"
+                    variant="link"
                     type="button"
                     className="drift-trace-link"
                     onClick={() => onInspect(callId)}
                   >
+                    <IconArrowRight aria-hidden="true" />
                     {entry.title} · Trace #{entry.sequence}
-                  </button>
+                  </Button>
                 ) : (
                   <small>Call {callId}</small>
                 )}
@@ -77,14 +82,17 @@ export function ModelBehaviorDrift({
                 <p>{explanation}</p>
                 {onEvidence &&
                   [...cited].map((row) => (
-                    <button
+                    <Button
+                      size="inline"
+                      variant="link"
                       key={row.id}
                       type="button"
                       className="drift-trace-link"
                       onClick={() => onEvidence(row.id)}
                     >
+                      <IconArrowRight aria-hidden="true" />
                       Evidence · {row.title || row.kind} · Trace #{row.sequence}
-                    </button>
+                    </Button>
                   ))}
               </li>
             );

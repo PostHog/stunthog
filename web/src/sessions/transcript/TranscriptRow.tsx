@@ -1,3 +1,4 @@
+import { IconShuffle } from "@posthog/icons";
 import {
   Button,
   Collapsible,
@@ -123,6 +124,7 @@ export function TranscriptRow({
                   onOverride(capture, text);
                 }}
               >
+                <IconShuffle aria-hidden="true" />
                 Intercept
               </Button>
             )}

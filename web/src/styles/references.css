@@ -40,19 +40,6 @@
   background: transparent;
   cursor: help;
 }
-.criteria-disclosure {
-  border-block: 1px solid var(--border);
-}
-.criteria-disclosure > [data-slot="collapsible-trigger"] {
-  padding: 13px 0;
-  color: var(--foreground);
-  font-weight: 700;
-}
-.criteria-disclosure > [data-slot="collapsible-trigger"] span {
-  margin-left: 10px;
-  font-weight: 400;
-  font-size: 12px;
-}
 .criterion-mark.unassessed {
   border: 1px solid #707070;
 }

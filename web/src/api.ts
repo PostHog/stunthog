@@ -38,7 +38,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
 // Each screen owns its request. Abort previous requests when navigation changes the resource.
 export function useApi<T>(
   path: string,
-  poll: boolean | ((value: T) => boolean) = false,
+  poll: boolean | number | ((value: T) => boolean) = false,
 ) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
@@ -81,7 +81,14 @@ export function useApi<T>(
       }
     };
 
-    const timer = poll ? setInterval(() => void load(), 2000) : undefined;
+    const timer = poll
+      ? setInterval(
+          () => {
+            if (typeof poll !== "number" || !document.hidden) void load();
+          },
+          typeof poll === "number" ? poll : 2000,
+        )
+      : undefined;
     void load();
 
     return () => {

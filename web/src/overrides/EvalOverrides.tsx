@@ -1,6 +1,14 @@
+import {
+  IconArrowRight,
+  IconPencil,
+  IconPlus,
+  IconShuffle,
+  IconTrash,
+} from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { useState } from "react";
 import type { ResponseRule } from "../../../src/overrides/domain/response-override.js";
+import { CardHeading } from "../components.js";
 import type { EvalDraft, Resources } from "../types.js";
 import { OverrideDialog } from "./OverrideDialog.js";
 
@@ -32,24 +40,29 @@ export function EvalOverrides({
           : value.mcpIds,
     });
   return (
-    <section>
-      <div className="section-heading">
-        <h2>
-          Response overrides <span className="muted">({rules.length})</span>
-        </h2>
+    <section data-editor-section="eval-overrides" tabIndex={-1}>
+      <CardHeading
+        icon={IconShuffle}
+        title={
+          <>
+            Response overrides <span className="muted">({rules.length})</span>
+          </>
+        }
+        description={
+          rules.length
+            ? "The first rule that changes a response applies."
+            : "Change the response from a shell command, a web page, or an MCP tool."
+        }
+      >
         <Button
           type="button"
           variant="outline"
           onClick={() => setEditing("new")}
         >
+          <IconPlus aria-hidden="true" />
           Add override
         </Button>
-      </div>
-      <p className="muted">
-        {rules.length
-          ? "The first rule that changes a response applies."
-          : "Change the response from a shell command, a web page, or an MCP tool."}
-      </p>
+      </CardHeading>
       {rules.length > 0 && (
         <ol className="criteria-editor-list model-summary-list">
           {rules.map((rule, i) => (
@@ -79,6 +92,7 @@ export function EvalOverrides({
                       : `Find ${rule.find}`}
                   </small>
                 </span>
+                <IconPencil aria-hidden="true" />
               </Button>
               {i > 0 && (
                 <Button
@@ -91,13 +105,16 @@ export function EvalOverrides({
                     update(reordered);
                   }}
                 >
+                  <IconArrowRight aria-hidden="true" className="rotate-up" />
                   Move up
                 </Button>
               )}
               <Button
+                variant="destructive-outline"
                 type="button"
                 onClick={() => update(rules.filter((r) => r.id !== rule.id))}
               >
+                <IconTrash aria-hidden="true" />
                 Remove
               </Button>
             </li>

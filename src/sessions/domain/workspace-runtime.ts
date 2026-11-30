@@ -9,5 +9,6 @@ export abstract class WorkspaceRuntimeFactory {
     workspace: string,
     signal: AbortSignal,
     harness: HarnessId,
+    sessionId?: string,
   ): Promise<HarnessRuntime>;
 }

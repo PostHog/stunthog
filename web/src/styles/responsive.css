@@ -1,11 +1,4 @@
 @media (max-width: 1100px) {
-  .overview {
-    grid-template-columns: 1fr;
-  }
-  .context-panel {
-    border-left: 0;
-    padding-left: 0;
-  }
   .model-fields {
     grid-template-columns: 1fr 1fr;
   }
@@ -19,6 +12,15 @@
 @media (max-width: 760px) {
   .app {
     grid-template-columns: 1fr;
+  }
+  .app:has(.session-shell) {
+    height: 100dvh;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .session-shell {
+    min-height: 0;
+    height: auto;
   }
   .topbar {
     padding: 14px 20px;

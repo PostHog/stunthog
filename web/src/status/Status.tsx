@@ -38,6 +38,10 @@ const states: Record<
   },
 };
 
+export function statusIconName(value: string) {
+  return states[value]?.icon ?? "info";
+}
+
 export function Status({ value }: { value: string }) {
   const state = states[value];
 
@@ -56,7 +60,7 @@ export function Status({ value }: { value: string }) {
       }
       title={state?.description}
     >
-      <StatusIcon name={state?.icon ?? "info"} />
+      <StatusIcon name={statusIconName(value)} />
       {state?.label ?? value}
     </Badge>
   );

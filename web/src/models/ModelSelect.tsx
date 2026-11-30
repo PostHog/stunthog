@@ -1,3 +1,4 @@
+import { IconCheck, IconChip } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import { useId, useRef, useState } from "react";
 import type { Harness } from "../types.js";
@@ -55,11 +56,16 @@ export function ModelSelect({
               aria-pressed={model.id === value}
               onClick={() => onChange(model.id)}
             >
+              <IconChip aria-hidden="true" />
               <span>
                 <strong>{model.name}</strong>
                 <code>{model.id}</code>
               </span>
-              {model.id === value && <span>Selected</span>}
+              {model.id === value && (
+                <span>
+                  <IconCheck aria-hidden="true" /> Selected
+                </span>
+              )}
             </Button>
           </li>
         ))}

@@ -1,4 +1,9 @@
-import { IconGitBranch } from "@posthog/icons";
+import {
+  IconCollapse,
+  IconExpand,
+  IconGitBranch,
+  IconRefresh,
+} from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { diffWordsWithSpace } from "diff";
 import { useMemo, useState } from "react";
@@ -106,6 +111,11 @@ function EditComparison({ edit }: { edit: BranchEdit }) {
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
+          {expanded ? (
+            <IconCollapse aria-hidden="true" />
+          ) : (
+            <IconExpand aria-hidden="true" />
+          )}
           {expanded ? "Show excerpt" : "Show full values"}
         </Button>
       )}
@@ -152,6 +162,7 @@ export function BranchStartingPoint({
           {saved?.change && <p>Saved edit preview · {saved.change}</p>}
           <Notice error={error} />
           <Button type="button" variant="link-muted" onClick={refresh}>
+            <IconRefresh aria-hidden="true" />
             Retry
           </Button>
         </>

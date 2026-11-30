@@ -1,3 +1,5 @@
+import { IconGear } from "@posthog/icons";
+import { CardHeading } from "../components.js";
 import { ModelKey, ModelReference } from "../models/ModelReference.js";
 import type { EvaluationData, Resources, Session } from "../types.js";
 
@@ -39,8 +41,11 @@ export function EvalConfiguration({
   const judgeResourceCount = judgeSkillIds.length + judgeMcpIds.length;
 
   return (
-    <aside className="context-panel">
-      <h2>{snapshot ? "Run configuration" : "Configuration"}</h2>
+    <section className="panel run-configuration">
+      <CardHeading
+        icon={IconGear}
+        title={snapshot ? "Run configuration" : "Evaluation configuration"}
+      />
       <dl>
         <dt>Revision</dt>
         <dd>{definition.revision}</dd>
@@ -112,6 +117,6 @@ export function EvalConfiguration({
           )}
         </dd>
       </dl>
-    </aside>
+    </section>
   );
 }

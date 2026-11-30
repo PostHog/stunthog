@@ -1,5 +1,11 @@
 import { FieldLabel, Field as QuillField } from "@posthog/quill";
-import { cloneElement, type ReactElement, type ReactNode, useId } from "react";
+import {
+  type ComponentType,
+  cloneElement,
+  type ReactElement,
+  type ReactNode,
+  useId,
+} from "react";
 import { StatusIcon } from "./status/StatusIcon.js";
 
 export { Acceptance } from "./status/Acceptance.js";
@@ -28,6 +34,31 @@ export function PageTitle({
       <h1>{title}</h1>
       <div className="actions">{children}</div>
     </div>
+  );
+}
+
+export function CardHeading({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: ComponentType;
+  title: ReactNode;
+  description?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="card-heading">
+      <span className="card-icon" aria-hidden="true">
+        <Icon />
+      </span>
+      <div className="card-heading-text">
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      {children && <div className="actions">{children}</div>}
+    </header>
   );
 }
 

@@ -1,4 +1,15 @@
 import {
+  IconActivity,
+  IconArrowLeft,
+  IconArrowRight,
+  IconCheckCircle,
+  IconEye,
+  IconList,
+  IconStopFilled,
+  IconX,
+  IconXCircle,
+} from "@posthog/icons";
+import {
   Button,
   Input,
   Table,
@@ -7,6 +18,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@posthog/quill";
 import { useEffect, useState } from "react";
 import { useApi } from "../api.js";
@@ -18,6 +31,7 @@ import {
   money,
   Notice,
   number,
+  PageTitle,
   Status,
 } from "../components.js";
 import { ModelReference, useModelName } from "../models/ModelReference.js";
@@ -65,14 +79,14 @@ export function SessionList() {
 
   return (
     <>
-      <header className="session-list-header">
-        <h1>Agent sessions</h1>
-        <p className="muted">Review agent activity and judge results.</p>
-      </header>
+      <PageTitle title="Agent sessions" />
+      <p className="description">Review agent activity and judge results.</p>
       {data ? (
         <>
           <Notice error={error} />
-          <HistoryTable sessions={data} />
+          <div className="panel">
+            <HistoryTable sessions={data} />
+          </div>
         </>
       ) : (
         <RequestState error={error} retry={refresh} />
@@ -80,6 +94,15 @@ export function SessionList() {
     </>
   );
 }
+
+const sessionStatusFilters = [
+  { value: "all", label: "All sessions", icon: IconList },
+  { value: "review", label: "Needs review", icon: IconEye },
+  { value: "active", label: "In progress", icon: IconActivity },
+  { value: "completed", label: "Completed", icon: IconCheckCircle },
+  { value: "failed", label: "Failed", icon: IconXCircle },
+  { value: "cancelled", label: "Cancelled", icon: IconStopFilled },
+];
 
 function TableControls({
   search,
@@ -124,22 +147,25 @@ function TableControls({
             ]}
           />
         </Field>
-        <Field label="Result">
-          <Choice
-            value={status}
-            onValueChange={setStatus}
-            options={[
-              { value: "", label: "All sessions" },
-              { value: "active", label: "In progress" },
-              { value: "review", label: "Needs review" },
-              { value: "completed", label: "Completed" },
-              { value: "failed", label: "Failed session" },
-              { value: "cancelled", label: "Cancelled" },
-            ]}
-          />
-        </Field>
       </div>
       <div className="session-list-summary">
+        <ToggleGroup
+          size="sm"
+          spacing={1}
+          className="session-status-filters"
+          aria-label="Result"
+          value={[status || "all"]}
+          onValueChange={([next]) =>
+            setStatus(next === "all" ? "" : (next ?? ""))
+          }
+        >
+          {sessionStatusFilters.map(({ value, label, icon: Icon }) => (
+            <ToggleGroupItem key={value} value={value}>
+              <Icon aria-hidden="true" />
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <output className="muted">
           {count} of {total} sessions
         </output>
@@ -153,6 +179,7 @@ function TableControls({
               setSearch("");
             }}
           >
+            <IconX aria-hidden="true" />
             Clear filters
           </Button>
         )}
@@ -166,7 +193,7 @@ function ResultTable({ filtered }: { filtered: Summary[] }) {
     <>
       {" "}
       {filtered.length > 0 && (
-        <div className="table-scroll">
+        <div className="responsive-results session-results">
           <Table fullWidth size="sm">
             <TableHeader>
               <TableRow>
@@ -185,7 +212,7 @@ function ResultTable({ filtered }: { filtered: Summary[] }) {
             <TableBody>
               {filtered.map((session) => (
                 <TableRow key={session.id}>
-                  <TableCell>
+                  <TableCell data-label="Harness / model">
                     <ModelReference
                       harness={session.harness}
                       model={session.model}
@@ -209,7 +236,7 @@ function ResultTable({ filtered }: { filtered: Summary[] }) {
                       )}
                     </small>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Source">
                     <span className="status-note ph-no-capture">
                       {session.origin === "organic" ? "Organic" : "Synthetic"}
                       {session.armName && <> · {session.armName}</>}
@@ -220,18 +247,21 @@ function ResultTable({ filtered }: { filtered: Summary[] }) {
                       )}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Evaluation">
                     <a href={`#evals/${session.evalId}`}>
                       {session.eval.title}
                     </a>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Criteria">
                     <CheckBar
                       decisions={session.decisions}
                       criteria={session.criteria}
                     />
                   </TableCell>
-                  <TableCell className="verdict-preview">
+                  <TableCell
+                    data-label="Judge verdict"
+                    className="verdict-preview"
+                  >
                     <p className="cell-description">
                       {session.verdict ??
                         (isActive(session)
@@ -239,16 +269,22 @@ function ResultTable({ filtered }: { filtered: Summary[] }) {
                           : "No judgment")}
                     </p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Status">
                     <Status value={session.status} />
                     {session.error && (
                       <p className="cell-description">{session.error}</p>
                     )}
                   </TableCell>
-                  <TableCell>{number(session.interceptedCalls)}</TableCell>
-                  <TableCell>{duration(session.durationMs)}</TableCell>
-                  <TableCell>{money(session.costUsd)}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Intercepted calls">
+                    {number(session.interceptedCalls)}
+                  </TableCell>
+                  <TableCell data-label="Duration">
+                    {duration(session.durationMs)}
+                  </TableCell>
+                  <TableCell data-label="Est. cost">
+                    {money(session.costUsd)}
+                  </TableCell>
+                  <TableCell data-label="Created">
                     {new Date(session.createdAt).toLocaleString()}
                   </TableCell>
                 </TableRow>
@@ -383,17 +419,24 @@ function HistoryTable({ sessions }: { sessions: HistoryIndex[] }) {
       )}
       {filtered.length > 25 && (
         <div className="toolbar">
-          <Button disabled={start === 0} onClick={() => setOffset(start - 25)}>
+          <Button
+            variant="outline"
+            disabled={start === 0}
+            onClick={() => setOffset(start - 25)}
+          >
+            <IconArrowLeft aria-hidden="true" />
             Previous page
           </Button>
           <span>
             {start + 1}–{start + page.length} of {filtered.length}
           </span>
           <Button
+            variant="outline"
             disabled={start + 25 >= filtered.length}
             onClick={() => setOffset(start + 25)}
           >
             Next page
+            <IconArrowRight aria-hidden="true" />
           </Button>
         </div>
       )}

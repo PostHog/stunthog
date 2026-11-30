@@ -1,4 +1,11 @@
-import { IconGitBranch } from "@posthog/icons";
+import {
+  IconArrowRight,
+  IconChevronDown,
+  IconGitBranch,
+  IconPencil,
+  IconRefresh,
+  IconX,
+} from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import {
   type ComponentProps,
@@ -149,6 +156,7 @@ export function LogPanel({
           className="trace-edit-action"
           onClick={() => setEditId(id)}
         >
+          <IconPencil aria-hidden="true" />
           Try an edit
         </Button>
         {children.map((child) => (
@@ -271,16 +279,18 @@ export function LogPanel({
               variant="outline"
               className="transcript-scroll-top"
               aria-label="Scroll to top"
+              tooltip="Scroll to top"
               onClick={() => {
                 container.current?.scrollTo({ top: 0 });
                 container.current?.focus({ preventScroll: true });
               }}
             >
-              <span aria-hidden="true">↑</span>
+              <IconArrowRight aria-hidden="true" className="rotate-up" />
             </Button>
           )}
           {search && (
             <Button type="button" onClick={() => setSearch("")}>
+              <IconX aria-hidden="true" />
               Clear search
             </Button>
           )}
@@ -386,16 +396,23 @@ export function LogPanel({
             </TranscriptRow>
           ))}
           {loadOlder && (
-            <Button type="button" onClick={loadOlder}>
+            <Button variant="outline" type="button" onClick={loadOlder}>
+              {error ? (
+                <IconRefresh aria-hidden="true" />
+              ) : (
+                <IconChevronDown aria-hidden="true" />
+              )}
               {error ? "Retry loading events" : "Load more trace events"}
             </Button>
           )}
           {visible.length > shown.length && (
             <Button
+              variant="outline"
               type="button"
               className="load-transcript"
               onClick={() => setMore(true)}
             >
+              <IconChevronDown aria-hidden="true" />
               Show {visible.length - shown.length} more entries
             </Button>
           )}

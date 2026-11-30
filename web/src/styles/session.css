@@ -58,6 +58,10 @@
 }
 .session-tabs {
   flex: 1;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
 }
 .session-tabs > [role="tabpanel"]:not([hidden]) {
   flex: 1;
@@ -73,7 +77,8 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 12px;
+  padding: 16px;
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 6px;
 }
@@ -183,7 +188,9 @@
   border-right: 1px solid var(--border);
 }
 .file-browser nav button {
-  display: block;
+  justify-content: flex-start;
+  white-space: normal;
+  height: auto;
   text-align: left;
   overflow-wrap: anywhere;
   font-size: 12px;
@@ -206,8 +213,9 @@
 
 .session-tab-list {
   align-self: flex-start;
-  margin-bottom: 8px;
-  max-width: 100%;
+  flex-shrink: 0;
+  margin: 8px;
+  max-width: calc(100% - 16px);
   overflow-x: auto;
 }
 .session-tab-list [role="tab"] {
@@ -259,18 +267,11 @@
   padding-inline-start: 16px;
 }
 
-.session-list-header {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 20px;
-}
-
 .session-list-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
-  max-width: 820px;
 }
 
 .session-list-filters .field {
@@ -285,10 +286,23 @@
 
 .session-list-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   min-height: 32px;
-  margin: 8px 0;
+  margin: 14px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.session-status-filters {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-inline-end: auto;
+}
+.session-status-filters [aria-pressed="true"] {
+  color: var(--foreground);
+  font-weight: 700;
 }
 
 .session-log-view[hidden] {

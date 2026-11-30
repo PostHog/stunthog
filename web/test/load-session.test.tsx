@@ -162,6 +162,8 @@ test("a new evaluation can stage files alongside models and save with only organ
 test("the evaluation session list shows both sources across runs", async () => {
   const oldFetch = globalThis.fetch;
   const fixture = evaluation();
+  const previousUrl = window.location.href;
+  window.history.replaceState(null, "", "#evals/e?run=batch1");
   const session = {
     model: "gpt",
     harness: "codex",
@@ -194,6 +196,10 @@ test("the evaluation session list shows both sources across runs", async () => {
   };
   try {
     render(<EvalDetail id={fixture.id} />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Agent sessions/ }));
+    assert.equal(window.location.hash, "#evals/e?view=sessions&run=batch1");
+    cleanup();
+    render(<EvalDetail id={fixture.id} />);
     await screen.findByText("Organic", { exact: true });
     await screen.findByText("Synthetic", { exact: true });
     const toggle = screen.getByRole("checkbox", { name: "Selected run only" });
@@ -206,6 +212,7 @@ test("the evaluation session list shows both sources across runs", async () => {
   } finally {
     cleanup();
     globalThis.fetch = oldFetch;
+    window.history.replaceState(null, "", previousUrl);
   }
 });
 
@@ -277,6 +284,7 @@ test("experiment results compare assessed checks within the selected batch", asy
     ["three", 0, null],
     ["four", 1, true],
     ["five", 2, null],
+    ["six", 3, false],
   ] as const;
   const sessions = rows.map(([id, position, passed]) => ({
     id,
@@ -291,7 +299,7 @@ test("experiment results compare assessed checks within the selected batch", asy
     snapshot: {
       experimentArm: {
         id: String(position),
-        name: ["Control", "CLI docs", "Wizard"][position],
+        name: ["Control", "CLI docs", "Wizard", "CLI help"][position],
         position,
       },
       evaluation: fixture,
@@ -320,10 +328,48 @@ test("experiment results compare assessed checks within the selected batch", asy
     const table = (
       await screen.findByRole("heading", { name: "Experiment results" })
     ).closest("section");
+    const statistics = screen
+      .getByRole("heading", { name: "Run statistics" })
+      .closest("section");
+    assert.match(statistics?.textContent ?? "", /Elapsed Unavailable/);
+    assert.match(
+      statistics?.textContent ?? "",
+      /No usage records are available/,
+    );
     assert.ok(table);
-    assert.match(table.textContent ?? "", /1\/2 · 50%/);
-    assert.match(table.textContent ?? "", /1\/1 · 100% \(\+50 pp\)/);
-    assert.match(table.textContent ?? "", /Not assessed/);
+    const [control, variant, unassessed, zero] = [
+      ...table.querySelectorAll(".experiment-arm-result"),
+    ];
+    assert.match(control?.textContent ?? "", /Assessed pass rate50%/);
+    assert.match(control?.textContent ?? "", /1 passed1 failed1 not assessed/);
+    assert.match(variant?.textContent ?? "", /\+50 pp vs. control/);
+    assert.match(variant?.textContent ?? "", /Assessed pass rate100%/);
+    assert.match(
+      unassessed?.textContent ?? "",
+      /Assessed pass rateNot assessed/,
+    );
+    assert.doesNotMatch(unassessed?.textContent ?? "", /pp vs. control/);
+    assert.match(zero?.textContent ?? "", /Assessed pass rate0%/);
+    assert.match(zero?.textContent ?? "", /-50 pp vs. control/);
+    const failedFilter = screen.getByRole("button", {
+      name: "Show 1 failed session for Control",
+    });
+    fireEvent.click(failedFilter);
+    assert.equal(failedFilter.getAttribute("aria-pressed"), "true");
+    assert.ok(control?.querySelector('a[href="#sessions/two"]'));
+    assert.equal(control?.querySelector('a[href="#sessions/one"]'), null);
+    fireEvent.click(failedFilter);
+    assert.equal(failedFilter.getAttribute("aria-pressed"), "false");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Show 1 not assessed session for Wizard",
+      }),
+    );
+    assert.ok(variant instanceof HTMLElement);
+    fireEvent.click(
+      within(variant).getByRole("button", { name: "View sessions" }),
+    );
+    assert.ok(unassessed?.querySelector('a[href="#sessions/five"]'));
     assert.ok(table.querySelector('a[href="#sessions/four"]'));
     assert.equal(table.querySelector('a[href="#sessions/historical"]'), null);
   } finally {

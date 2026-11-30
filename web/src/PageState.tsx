@@ -1,3 +1,4 @@
+import { IconRefresh } from "@posthog/icons";
 import {
   Button,
   Empty,
@@ -28,7 +29,8 @@ export function RequestState({
   return error ? (
     <div className="request-state">
       <Notice error={error} />
-      <Button type="button" onClick={retry}>
+      <Button variant="outline" type="button" onClick={retry}>
+        <IconRefresh aria-hidden="true" />
         Try again
       </Button>
     </div>

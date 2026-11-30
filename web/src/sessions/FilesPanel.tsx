@@ -1,3 +1,4 @@
+import { IconDocument, IconGitBranch, IconX } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import { useRef, useState } from "react";
 import { useApi } from "../api.js";
@@ -146,6 +147,7 @@ export function FilesPanel({
                 aria-current={selected?.id === file.id ? "true" : undefined}
                 onClick={() => void read(file)}
               >
+                <IconDocument aria-hidden="true" />
                 {file.path}
               </Button>
             ))}
@@ -153,6 +155,7 @@ export function FilesPanel({
               <p className="muted">
                 No matching files.{" "}
                 <Button type="button" onClick={() => setSearch("")}>
+                  <IconX aria-hidden="true" />
                   Clear search
                 </Button>
               </p>
@@ -165,6 +168,7 @@ export function FilesPanel({
                   <h3>{selected.path}</h3>
                   {other && text !== undefined && (
                     <Button
+                      variant="outline"
                       type="button"
                       disabled={comparing}
                       onClick={() =>
@@ -173,6 +177,11 @@ export function FilesPanel({
                           : setComparison(undefined)
                       }
                     >
+                      {comparison === undefined ? (
+                        <IconGitBranch aria-hidden="true" />
+                      ) : (
+                        <IconDocument aria-hidden="true" />
+                      )}
                       {comparing
                         ? "Comparing…"
                         : comparison === undefined

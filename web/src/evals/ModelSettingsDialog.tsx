@@ -1,3 +1,4 @@
+import { IconCheck, IconX } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { type FormEvent, useState } from "react";
 import { ModelSettings } from "../../../src/evaluations/domain/model-settings.js";
@@ -59,9 +60,11 @@ export function ModelSettingsDialog({
             {saveTarget === "settings" ? "settings" : "the evaluation"}.
           </span>
           <Button type="button" onClick={onClose}>
+            <IconX aria-hidden="true" />
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!value.model}>
+            <IconCheck aria-hidden="true" />
             Apply settings
           </Button>
         </footer>

@@ -1,3 +1,4 @@
+import { IconUpload, IconX } from "@posthog/icons";
 import { Button, Input, Textarea } from "@posthog/quill";
 import { type FormEvent, useId, useState } from "react";
 import {
@@ -89,6 +90,7 @@ export function LoadSessionDialog({
         <Notice error={error} />
         <footer className="dialog-actions">
           <Button type="button" onClick={onClose} disabled={busy}>
+            <IconX aria-hidden="true" />
             Cancel
           </Button>
           <Button
@@ -96,7 +98,11 @@ export function LoadSessionDialog({
             variant="primary"
             disabled={!file || file.size > maxSessionFileBytes || busy}
           >
-            {busy && <StatusIcon name="spinner" />}
+            {busy ? (
+              <StatusIcon name="spinner" />
+            ) : (
+              <IconUpload aria-hidden="true" />
+            )}
             {busy ? "Loading session…" : stage ? "Add file" : "Load and judge"}
           </Button>
         </footer>

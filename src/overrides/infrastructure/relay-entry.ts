@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -195,6 +198,21 @@ export function openCodeShellPluginV2(path: string) {
     },
   };
 }
+function mcpConnectionError(url: URL | undefined, error: unknown) {
+  if (!url) return "Cannot reach the MCP server.";
+  // Upstream error messages can contain the request URL or a private response body.
+  if (error instanceof StreamableHTTPError && error.code && error.code >= 100)
+    return `The MCP server at ${url.host} returned HTTP ${error.code}.`;
+  if (
+    error instanceof Error &&
+    error.cause instanceof Error &&
+    "code" in error.cause &&
+    error.cause.code === "ECONNREFUSED"
+  )
+    return `The MCP server at ${url.host} refused the connection.`;
+  return `Cannot reach the MCP server at ${url.host} from the session runtime.`;
+}
+
 async function main() {
   const path = process.argv[2];
   if (!path) throw new Error("Missing response tool configuration.");
@@ -245,9 +263,10 @@ async function main() {
 
   const upstream = config.server;
   const token = process.env[upstream.tokenVariable];
-  const transport = upstream.url
+  const url = upstream.url ? new URL(upstream.url) : undefined;
+  const transport = url
     ? new StreamableHTTPClientTransport(
-        new URL(upstream.url),
+        url,
         token
           ? { requestInit: { headers: { Authorization: `Bearer ${token}` } } }
           : {},
@@ -280,13 +299,13 @@ async function main() {
         },
         args: z.record(z.unknown()).parse(message.params.arguments ?? {}),
       });
-    void transport.send(message).catch(async () => {
+    void transport.send(message).catch(async (error: unknown) => {
       if ("id" in message && "method" in message) {
         calls.delete(message.id);
         await downstream.send({
           jsonrpc: "2.0",
           id: message.id,
-          error: { code: -32000, message: "Cannot reach the MCP server." },
+          error: { code: -32000, message: mcpConnectionError(url, error) },
         });
       }
     });

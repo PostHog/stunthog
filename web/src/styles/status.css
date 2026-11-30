@@ -43,9 +43,9 @@
 }
 .run-progress {
   --progress-color: var(--info-foreground);
-  padding: 16px 0;
-  margin: 16px 0 24px;
-  border-block: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
 }
 .run-progress.complete {
   --progress-color: var(--success-foreground);

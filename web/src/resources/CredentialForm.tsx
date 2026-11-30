@@ -1,3 +1,4 @@
+import { IconCheck, IconTrash, IconX } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import { type FormEvent, useState } from "react";
 import { api } from "../api.js";
@@ -91,6 +92,7 @@ export function CredentialForm({
         <Notice error={error} />
         <footer className="dialog-actions">
           <Button type="button" disabled={busy} onClick={onClose}>
+            <IconX aria-hidden="true" />
             Cancel
           </Button>
           <Button
@@ -99,6 +101,11 @@ export function CredentialForm({
             loading={busy}
             disabled={!remove && !value.trim()}
           >
+            {remove ? (
+              <IconTrash aria-hidden="true" />
+            ) : (
+              <IconCheck aria-hidden="true" />
+            )}
             {action}
           </Button>
         </footer>

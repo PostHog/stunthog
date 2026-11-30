@@ -1,4 +1,12 @@
 import {
+  IconBook,
+  IconCheck,
+  IconFolder,
+  IconPerson,
+  IconPlug,
+  IconX,
+} from "@posthog/icons";
+import {
   Button,
   Input,
   Tabs,
@@ -10,7 +18,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { api } from "../api.js";
 import { Choice } from "../Choice.js";
-import { Field, Notice } from "../components.js";
+import { CardHeading, Field, Notice } from "../components.js";
 import { StatusIcon } from "../status/StatusIcon.js";
 import type { Resource } from "../types.js";
 import { ArgumentFields } from "./ArgumentFields.js";
@@ -54,7 +62,7 @@ const titlePlaceholders = {
   skills: "Review code",
   personas: "Backend engineer",
   mcps: "GitHub",
-  environments: undefined,
+  environments: "Next.js storefront",
 };
 
 export function ResourceForm({
@@ -203,14 +211,24 @@ export function ResourceForm({
   }
 
   return (
-    <form className="resource-form" onSubmit={save}>
-      {!hideTitle && (
-        <h2>
-          {initial ? "Edit" : "Add"} {resourceInfo[kind].singular}
-        </h2>
-      )}
-      {kind !== "environments" && (
-        <p className="muted">{resourceInfo[kind].hint}</p>
+    <form className="resource-form panel" onSubmit={save}>
+      {hideTitle ? (
+        kind !== "environments" && (
+          <p className="muted">{resourceInfo[kind].hint}</p>
+        )
+      ) : (
+        <CardHeading
+          icon={
+            {
+              environments: IconFolder,
+              personas: IconPerson,
+              skills: IconBook,
+              mcps: IconPlug,
+            }[kind]
+          }
+          title={`${initial ? "Edit" : "Add"} ${resourceInfo[kind].singular}`}
+          description={resourceInfo[kind].hint}
+        />
       )}
       <Notice error={error} />
       <Field label="Title">
@@ -429,10 +447,15 @@ export function ResourceForm({
       )}
       <div className="actions">
         <Button type="submit" variant="primary" disabled={saving}>
-          {saving && <StatusIcon name="spinner" />}
+          {saving ? (
+            <StatusIcon name="spinner" />
+          ) : (
+            <IconCheck aria-hidden="true" />
+          )}
           {saving ? "Saving..." : `Save ${resourceInfo[kind].singular}`}
         </Button>
         <Button type="button" disabled={saving} onClick={onClose}>
+          <IconX aria-hidden="true" />
           Cancel
         </Button>
       </div>

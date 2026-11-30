@@ -169,6 +169,8 @@ test(
 
       assert.match(calls, /build --quiet --file/);
       assert.match(calls, /run --detach --rm/);
+      if (process.platform === "linux")
+        assert.match(calls, /--add-host host\.docker\.internal:host-gateway/);
       assert.match(
         calls,
         /exec --interactive --workdir \/stunthog\/workspace --env-file/,

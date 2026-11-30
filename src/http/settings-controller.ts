@@ -15,6 +15,7 @@ import { ProviderCreditsService } from "../credits/provider-credits-service.js";
 import { HarnessRegistry } from "../harnesses/domain/harness-registry.js";
 import { SessionQueue } from "../sessions/application/session-queue.js";
 import { SettingsService } from "../settings/application/settings-service.js";
+import { DockerResources } from "../settings/domain/docker-resources.js";
 
 const providerSchema = z.enum([
   "openrouter",
@@ -28,6 +29,7 @@ export class SettingsController {
   constructor(
     @Inject(KeyVault) private readonly keys: KeyVault,
     @Inject(HarnessRegistry) private readonly harnesses: HarnessRegistry,
+    @Inject(DockerResources) private readonly docker: DockerResources,
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(SessionQueue) private readonly queue: SessionQueue,
     @Inject(ProviderCreditsService)
@@ -56,6 +58,23 @@ export class SettingsController {
     });
 
     return settings;
+  }
+
+  @Get("settings/docker")
+  @Header("Cache-Control", "no-store")
+  dockerUsage() {
+    return this.docker.usage();
+  }
+
+  @Delete("settings/docker/containers")
+  async cleanDockerContainers(@Body() input: unknown) {
+    const { ids } = z
+      .object({ ids: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1) })
+      .strict()
+      .parse(input);
+    const result = await this.docker.clean(ids);
+    this.analytics.capture("unused docker containers cleaned", result);
+    return result;
   }
 
   @Get("harnesses")

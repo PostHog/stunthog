@@ -1,3 +1,4 @@
+import { IconGraph } from "@posthog/icons";
 import {
   Table,
   TableBody,
@@ -6,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@posthog/quill";
-import { Acceptance, money } from "../components.js";
+import { Acceptance, CardHeading, money } from "../components.js";
 import { ModelKey } from "../models/ModelReference.js";
 import { isActive } from "../sessions/session-filters.js";
 import type { EvaluationData, Session } from "../types.js";
@@ -28,8 +29,8 @@ export function RunComparison({
   if (models.length === 0) return null;
 
   return (
-    <section className="section">
-      <h2>Acceptance by harness and model</h2>
+    <section className="panel">
+      <CardHeading icon={IconGraph} title="Acceptance by harness and model" />
       <div className="table-scroll">
         <Table fullWidth size="sm">
           <TableHeader>

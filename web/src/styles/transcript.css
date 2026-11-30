@@ -4,13 +4,13 @@
   flex-direction: column;
   min-height: 0;
   background: var(--background);
-  border: 1px solid var(--border);
+  border-top: 1px solid var(--border);
   min-width: 0;
 }
 .transcript-toolbar {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
-  background: var(--background);
+  background: var(--card);
 }
 .transcript-filters {
   border: 0;
@@ -474,7 +474,7 @@
   font-size: 11px;
 }
 .trace-edit-action {
-  display: block;
+  display: inline-flex;
   margin-top: 2px;
   min-height: 22px;
   padding: 0 6px;

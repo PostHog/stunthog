@@ -1,3 +1,4 @@
+import { IconPlus, IconRefresh } from "@posthog/icons";
 import { Button, Checkbox, Input } from "@posthog/quill";
 import { useId, useState } from "react";
 import { useApi } from "../api.js";
@@ -48,6 +49,7 @@ function RemoteJudgeTools({
     <fieldset>
       <legend>Allowed judge tools</legend>
       <Button type="button" onClick={refresh}>
+        <IconRefresh aria-hidden="true" />
         Refresh tool list
       </Button>
       {error || data?.status !== "ready" ? (
@@ -171,7 +173,13 @@ export function ResourceSelection({
               ? "Environment"
               : "Persona"}
         </h3>
-        <Button type="button" disabled={!!unavailable} onClick={onCreate}>
+        <Button
+          variant="outline"
+          type="button"
+          disabled={!!unavailable}
+          onClick={onCreate}
+        >
+          <IconPlus aria-hidden="true" />
           Create {info.singular}
         </Button>
       </div>

@@ -1,3 +1,4 @@
+import { IconPencil } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { useState } from "react";
 import { DockerfileEditorDialog } from "./DockerfileEditorDialog.js";
@@ -21,7 +22,12 @@ export function InlineDockerfile({
             <ResourceIcon name="file" />
             <strong>Inline Dockerfile</strong>
           </span>
-          <Button type="button" onClick={() => setEditing(true)}>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => setEditing(true)}
+          >
+            <IconPencil aria-hidden="true" />
             {value ? "Edit Dockerfile" : "Write Dockerfile"}
           </Button>
         </div>

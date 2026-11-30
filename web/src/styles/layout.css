@@ -46,13 +46,18 @@ main {
 .empty h2 {
   color: var(--foreground);
 }
+.rotate-up {
+  rotate: -90deg;
+}
 .table-scroll {
   overflow-x: auto;
 }
-.table-scroll td a {
+:where(.table-scroll td) a,
+:where(.responsive-results td) a {
   text-decoration: none;
 }
-.table-scroll td a:hover {
+:where(.table-scroll td) a:hover,
+:where(.responsive-results td) a:hover {
   text-decoration: underline;
 }
 .evaluation-name-column {
@@ -73,24 +78,6 @@ main {
   min-width: 200px;
   max-width: 360px;
 }
-.overview {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
-  gap: 28px;
-  margin-top: 26px;
-}
-.prompt-block {
-  white-space: pre-wrap;
-  background: var(--card);
-  padding: 14px;
-  border: 1px solid var(--border);
-  margin-bottom: 22px;
-  overflow-wrap: anywhere;
-}
-.context-panel {
-  border-left: 1px solid var(--border);
-  padding-left: 24px;
-}
 dt {
   color: var(--muted-foreground);
   font-size: 12px;
@@ -100,19 +87,22 @@ dd {
   margin: 0 0 20px;
   overflow-wrap: anywhere;
 }
-.section {
-  margin-top: 30px;
-}
 .stats-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  border-block: 1px solid var(--border);
-  padding: 16px 0;
-  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
 }
 .stats-row strong {
-  margin-left: 8px;
+  display: block;
+  margin-top: 4px;
+  color: var(--foreground);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 .toolbar .field {
@@ -120,4 +110,215 @@ dd {
 }
 .toolbar > input[type="search"] {
   width: min(100%, 320px);
+}
+
+.panel,
+.eval-editor > section {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+}
+.card-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.card-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.card-heading-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.card-heading h2,
+.card-heading p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.card-heading p {
+  margin-top: 3px;
+  max-width: 75ch;
+  color: var(--muted-foreground);
+}
+.panel > :last-child {
+  margin-bottom: 0;
+}
+.panel .toolbar:first-child {
+  margin-top: 0;
+}
+.list-panel {
+  max-width: 1000px;
+}
+.panel .empty {
+  padding: 20px 0;
+}
+
+.responsive-results {
+  container-type: inline-size;
+}
+.responsive-results .quill-table {
+  table-layout: fixed;
+}
+.responsive-results :is(th, td) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.responsive-results :is(.model-reference, .status-note) {
+  max-width: 100%;
+  white-space: normal;
+}
+.responsive-results .check-bar {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.session-results th:nth-child(1) {
+  width: 16%;
+}
+.session-results th:nth-child(3) {
+  width: 12%;
+}
+.session-results th:nth-child(5),
+.session-results th:nth-child(6) {
+  width: 15%;
+}
+.evaluation-results th:first-child {
+  width: 38%;
+}
+@container (max-width: 65rem) {
+  .session-results .quill-table__header {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .session-results tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .session-results tbody td {
+    border: 0;
+    padding: 0;
+    max-width: none;
+  }
+  .session-results td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+  .session-results td:nth-child(5),
+  .session-results td:nth-child(6) {
+    grid-column: span 2;
+  }
+}
+@container (max-width: 40rem) {
+  .evaluation-results .quill-table__header {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .evaluation-results tbody tr {
+    display: grid;
+    gap: 10px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .evaluation-results tbody td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .evaluation-results td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+  .responsive-results tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .evaluation-results td:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.session-history-marks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin-bottom: 3px;
+}
+.session-history-marks a {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  color: var(--muted-foreground);
+  border-radius: 3px;
+}
+.session-history-marks a:hover,
+.session-history-marks a:focus-visible {
+  background: var(--fill-hover);
+}
+.session-history-marks a[data-state="completed"] {
+  color: var(--success-foreground);
+}
+.session-history-marks a[data-state="failed"] {
+  color: var(--destructive-foreground);
+}
+.session-history-marks a[data-state="running"],
+.session-history-marks a[data-state="judging"] {
+  color: var(--info-foreground);
+}
+.session-history-marks a[data-state="queued"] {
+  color: var(--warning-foreground);
+}
+.eval-welcome {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap-reverse;
+  gap: 24px clamp(24px, 5vw, 80px);
+  padding: clamp(16px, 4vw, 60px);
+}
+.eval-welcome img {
+  width: clamp(100px, 15vw, 200px);
+  height: auto;
+}
+.eval-welcome h2 {
+  font-size: clamp(20px, 2.4vw, 30px);
+  letter-spacing: -0.025em;
+}
+.eval-welcome p {
+  color: var(--muted-foreground);
 }

@@ -1,5 +1,7 @@
+import { IconFolder, IconRefresh } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { useState } from "react";
+import { CardHeading } from "../components.js";
 import type { ResourceKind } from "../resources/resource-info.js";
 import type { EvalDraft, Harness, Resource, Resources } from "../types.js";
 import { ResourceDialog } from "./ResourceDialog.js";
@@ -80,21 +82,23 @@ export function EvalResources({
       : undefined;
 
   return (
-    <section>
-      <div className="section-heading">
-        <h2>Environment and resources</h2>
+    <section data-editor-section="eval-resources" tabIndex={-1}>
+      <CardHeading
+        icon={IconFolder}
+        title="Environment and resources"
+        description={
+          "Choose a workspace and optional tools for the agent and judge."
+        }
+      >
         <Button
           type="button"
           disabled={resourcesLoading}
           onClick={refreshResources}
         >
+          <IconRefresh aria-hidden="true" />
           {resourcesLoading ? "Refreshing…" : "Refresh resources"}
         </Button>
-      </div>
-      <p className="muted">
-        Each session gets an independent environment workspace and runtime. All
-        resources are optional.
-      </p>
+      </CardHeading>
       <h3 className="eval-resource-subheading">Agent resources</h3>
       <div className="form-grid eval-resource-grid">
         {kinds.map((kind) => (

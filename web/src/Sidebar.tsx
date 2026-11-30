@@ -1,4 +1,6 @@
+import { IconList, IconPlus, IconRefresh } from "@posthog/icons";
 import { Button } from "@posthog/quill";
+import { useEffect, useId, useState } from "react";
 import stuntHedgehog from "../../images/posthog-hedgehog-evel.png";
 import { useApi } from "./api.js";
 
@@ -45,6 +47,13 @@ export const navigationGroups: { title: string; links: [string, string][] }[] =
   ];
 
 export function Sidebar({ page }: { page?: string }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navId = useId();
+  useEffect(() => {
+    const closeMenu = () => setMenuOpen(false);
+    window.addEventListener("hashchange", closeMenu);
+    return () => window.removeEventListener("hashchange", closeMenu);
+  }, []);
   const credits = useApi<ProviderCredit[]>("/provider-credits");
 
   return (
@@ -55,16 +64,32 @@ export function Sidebar({ page }: { page?: string }) {
           <span>StuntHog</span>
         </a>
         <Button
-          variant="primary"
+          nativeButton={false}
+          variant="outline"
           className="sidebar-create"
           render={
             <a href="#evals/new">
-              <span aria-hidden="true">+</span> New evaluation
+              <IconPlus aria-hidden="true" /> New evaluation
             </a>
           }
         />
+        <Button
+          className="nav-toggle"
+          variant="outline"
+          aria-label="Main menu"
+          aria-controls={navId}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <IconList aria-hidden="true" />
+        </Button>
       </div>
-      <nav aria-label="Main navigation" className="sidebar-navigation">
+      <nav
+        id={navId}
+        data-open={menuOpen}
+        aria-label="Main navigation"
+        className="sidebar-navigation"
+      >
         {navigationGroups.map((group) => (
           <section
             key={group.title}
@@ -77,6 +102,7 @@ export function Sidebar({ page }: { page?: string }) {
                 <li key={path}>
                   <a
                     href={`#${path}`}
+                    onClick={() => setMenuOpen(false)}
                     aria-current={page === path ? "page" : undefined}
                   >
                     <span
@@ -96,13 +122,16 @@ export function Sidebar({ page }: { page?: string }) {
         <section className="provider-credits" aria-label="Provider credits">
           <header>
             <strong>Provider credits</strong>
-            <button
+            <Button
               type="button"
+              variant="link-muted"
+              size="icon-xs"
+              tooltip="Refresh credits"
               onClick={credits.refresh}
               aria-label="Refresh credits"
             >
-              ↻
-            </button>
+              <IconRefresh aria-hidden="true" />
+            </Button>
           </header>
           {credits.data?.map((credit) => (
             <div key={credit.provider} title={credit.detail}>

@@ -1,5 +1,7 @@
+import { IconListCheck, IconPencil, IconPlus, IconTrash } from "@posthog/icons";
 import { Button } from "@posthog/quill";
 import { useState } from "react";
+import { CardHeading } from "../components.js";
 import type { EvalDraft } from "../types.js";
 import { CriterionDialog } from "./CriterionDialog.js";
 
@@ -15,20 +17,25 @@ export function EvalCriteria({
   >(null);
 
   return (
-    <section>
-      <div className="section-heading">
-        <h2>
-          Criteria <span className="muted">({value.criteria.length})</span>
-        </h2>
+    <section data-editor-section="eval-criteria" tabIndex={-1}>
+      <CardHeading
+        icon={IconListCheck}
+        title={
+          <>
+            Criteria <span className="muted">({value.criteria.length})</span>
+          </>
+        }
+        description="Define the conditions for a session to pass."
+      >
         <Button
           type="button"
           variant="outline"
           onClick={() => setEditing("new")}
         >
+          <IconPlus aria-hidden="true" />
           Add criterion
         </Button>
-      </div>
-      <p className="muted">Define the conditions for a session to pass.</p>
+      </CardHeading>
       {value.criteria.length === 0 ? (
         <div className="model-selection-empty">
           <strong>No criteria yet</strong>
@@ -51,9 +58,12 @@ export function EvalCriteria({
                 <span>
                   {criterion.description || "Add an acceptance criterion"}
                 </span>
-                <span className="edit-affordance">Edit</span>
+                <span className="edit-affordance">
+                  <IconPencil aria-hidden="true" /> Edit
+                </span>
               </Button>
               <Button
+                variant="destructive-outline"
                 type="button"
                 aria-label={`Remove criterion ${index + 1}`}
                 onClick={() =>
@@ -65,6 +75,7 @@ export function EvalCriteria({
                   })
                 }
               >
+                <IconTrash aria-hidden="true" />
                 Remove
               </Button>
             </li>

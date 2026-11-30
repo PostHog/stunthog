@@ -1,3 +1,4 @@
+import { IconCheck, IconX } from "@posthog/icons";
 import {
   Button,
   Tabs,
@@ -79,6 +80,7 @@ export function CriterionDialog({
             {description.length.toLocaleString()} characters
           </span>
           <Button type="button" onClick={onClose}>
+            <IconX aria-hidden="true" />
             Cancel
           </Button>
           <Button
@@ -86,6 +88,7 @@ export function CriterionDialog({
             variant="primary"
             disabled={!description.trim()}
           >
+            <IconCheck aria-hidden="true" />
             Apply criterion
           </Button>
         </footer>

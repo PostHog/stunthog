@@ -1,4 +1,11 @@
 import {
+  IconPencil,
+  IconPlug,
+  IconPlus,
+  IconTrash,
+  IconX,
+} from "@posthog/icons";
+import {
   Button,
   Input,
   Table,
@@ -77,14 +84,17 @@ export function ResourcePage({ kind }: { kind: ResourceKind }) {
   return (
     <>
       <PageTitle title={info.title}>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={editing !== null}
-          onClick={() => setEditing("new")}
-        >
-          Add {info.singular}
-        </Button>
+        {data?.[kind].length !== 0 && (
+          <Button
+            type="button"
+            variant="primary"
+            disabled={editing !== null}
+            onClick={() => setEditing("new")}
+          >
+            <IconPlus aria-hidden="true" />
+            Add {info.singular}
+          </Button>
+        )}
       </PageTitle>
       <p className="description">{info.description}</p>
       <Notice error={failure || (data ? error : undefined)} />
@@ -108,15 +118,22 @@ export function ResourcePage({ kind }: { kind: ResourceKind }) {
         <RequestState error={error} retry={refresh} />
       ) : data[kind].length === 0 ? (
         editing === null && (
-          <EmptyState title={`No ${info.title.toLowerCase()} yet`}>
-            <p>{info.hint}</p>
-            <Button type="button" onClick={() => setEditing("new")}>
-              Add {info.singular}
-            </Button>
-          </EmptyState>
+          <div className="panel list-panel">
+            <EmptyState title={`No ${info.title.toLowerCase()} yet`}>
+              <p>{info.hint}</p>
+              <Button
+                variant="primary"
+                type="button"
+                onClick={() => setEditing("new")}
+              >
+                <IconPlus aria-hidden="true" />
+                Add {info.singular}
+              </Button>
+            </EmptyState>
+          </div>
         )
       ) : (
-        <>
+        <div className="panel list-panel">
           <div className="toolbar">
             <Input
               type="search"
@@ -132,6 +149,7 @@ export function ResourcePage({ kind }: { kind: ResourceKind }) {
           {filtered.length === 0 ? (
             <EmptyState title="No matching resources">
               <Button type="button" onClick={() => setSearch("")}>
+                <IconX aria-hidden="true" />
                 Clear search
               </Button>
             </EmptyState>
@@ -180,10 +198,12 @@ export function ResourcePage({ kind }: { kind: ResourceKind }) {
                         <div className="actions">
                           {resource.url && (
                             <Button
+                              variant="outline"
                               type="button"
                               disabled={Boolean(connecting) || editing !== null}
                               onClick={() => void connect(resource)}
                             >
+                              <IconPlug aria-hidden="true" />
                               {connecting === resource.id
                                 ? "Connecting…"
                                 : resource.oauthConnected
@@ -197,14 +217,17 @@ export function ResourcePage({ kind }: { kind: ResourceKind }) {
                             aria-label={`Edit ${resource.title}`}
                             onClick={() => setEditing(resource)}
                           >
+                            <IconPencil aria-hidden="true" />
                             Edit
                           </Button>
                           <Button
+                            variant="destructive-outline"
                             type="button"
                             disabled={Boolean(removing) || editing !== null}
                             aria-label={`Delete ${resource.title}`}
                             onClick={() => void remove(resource)}
                           >
+                            <IconTrash aria-hidden="true" />
                             {removing === resource.id ? "Deleting…" : "Delete"}
                           </Button>
                         </div>
@@ -219,7 +242,7 @@ export function ResourcePage({ kind }: { kind: ResourceKind }) {
             Changes apply to future sessions.{" "}
             <a href="#evals">Go to evaluations</a> to use these resources.
           </p>
-        </>
+        </div>
       )}
     </>
   );

@@ -31,7 +31,7 @@
   height: auto;
   white-space: normal;
   text-align: left;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
   padding: 8px 10px;
   border-color: transparent;
@@ -54,7 +54,11 @@
   color: var(--muted-foreground);
   font: 11px / 1.5 var(--font-mono);
 }
-.model-results button > span:last-child:not(:first-child) {
+.model-results button[aria-pressed="true"] > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
   font-size: 11px;
   color: var(--info-foreground);
 }

@@ -26,7 +26,14 @@ test("a repository environment clones an independent workspace", async () => {
     await execute("git", ["-C", source, "config", "user.name", "Test"]);
     await writeFile(join(source, "app.ts"), "original");
     await execute("git", ["-C", source, "add", "app.ts"]);
-    await execute("git", ["-C", source, "commit", "-m", "Initial"]);
+    await execute("git", [
+      "-C",
+      source,
+      "commit",
+      "--no-gpg-sign",
+      "-m",
+      "Initial",
+    ]);
 
     await prepareWorkspaceSource(
       {

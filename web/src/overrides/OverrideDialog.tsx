@@ -1,4 +1,11 @@
 import {
+  IconCheck,
+  IconEye,
+  IconPlus,
+  IconSearch,
+  IconX,
+} from "@posthog/icons";
+import {
   Button,
   Input,
   Tabs,
@@ -508,6 +515,7 @@ export function OverrideDialog({
           : "Applies to future agent sessions."}
       </span>
       <Button type="button" disabled={busy} onClick={onClose}>
+        <IconX aria-hidden="true" />
         Cancel
       </Button>
       <Button
@@ -516,6 +524,7 @@ export function OverrideDialog({
         variant="primary"
         disabled={!canApply}
       >
+        <IconCheck aria-hidden="true" />
         {applyLabel}
       </Button>
     </>
@@ -553,6 +562,7 @@ export function OverrideDialog({
             variant="outline"
             onClick={() => setStep("changeSample")}
           >
+            <IconSearch aria-hidden="true" />
             {picked ? "Change sample" : "Choose a call"}
           </Button>
         </div>
@@ -709,6 +719,7 @@ export function OverrideDialog({
                         variant="outline"
                         onClick={() => setNewServer(true)}
                       >
+                        <IconPlus aria-hidden="true" />
                         Add MCP server
                       </Button>
                     )}
@@ -866,6 +877,7 @@ export function OverrideDialog({
             disabled={checking || !canApply}
             onClick={previewWithModel}
           >
+            <IconEye aria-hidden="true" />
             {checking ? "Checking sample…" : "Preview with model"}
           </Button>
         )}

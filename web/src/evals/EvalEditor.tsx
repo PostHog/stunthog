@@ -1,3 +1,4 @@
+import { IconCheck, IconDocument, IconRefresh, IconX } from "@posthog/icons";
 import { Button, Input, Textarea } from "@posthog/quill";
 import { type FormEvent, useState } from "react";
 import type {
@@ -5,7 +6,7 @@ import type {
   EvaluationDefaultsData,
 } from "../../../src/settings/domain/application-settings.js";
 import { api, useApi } from "../api.js";
-import { Field, Notice, PageTitle } from "../components.js";
+import { CardHeading, Field, Notice, PageTitle } from "../components.js";
 import { RequestState } from "../PageState.js";
 import { StatusIcon } from "../status/StatusIcon.js";
 import type {
@@ -14,6 +15,7 @@ import type {
   Harness,
   Resources,
 } from "../types.js";
+import { EditorSectionNav, focusEditorSection } from "./EditorSectionNav.js";
 import { EvalCriteria } from "./EvalCriteria.js";
 import { EvalModels } from "./EvalModels.js";
 import { EvalResources } from "./EvalResources.js";
@@ -110,23 +112,27 @@ function Editor({
     if (saving) return;
 
     if (!value.criteria.length) {
+      focusEditorSection("eval-criteria");
       setError("Add at least one criterion before saving the evaluation.");
       return;
     }
 
     if (value.criteria.some((criterion) => !criterion.description.trim())) {
+      focusEditorSection("eval-criteria");
       setError("Add text to each criterion before saving the evaluation.");
 
       return;
     }
 
     if (!initial && !value.models.length && !value.files?.length) {
+      focusEditorSection("eval-models");
       setError("Add a model or load a session file.");
 
       return;
     }
 
     if (!value.judge) {
+      focusEditorSection("eval-judge");
       setError("Add a judge before saving the evaluation.");
 
       return;
@@ -137,6 +143,7 @@ function Editor({
       judgeHarness &&
       !judgeHarness.judgeSupportsMcp
     ) {
+      focusEditorSection("eval-resources");
       setError(
         `The ${judgeHarness.title} judge cannot use MCP servers. Remove the judge MCP servers or choose another judge harness.`,
       );
@@ -145,6 +152,7 @@ function Editor({
     }
 
     if (missingJudgeMcpTools(value)) {
+      focusEditorSection("eval-resources");
       setError(
         "Name at least one tool the judge may call from each judge MCP server.",
       );
@@ -192,110 +200,122 @@ function Editor({
               onClick={() => drafts.delete(draftKey)}
               href={initial ? `#evals/${initial.id}` : "#evals"}
             >
+              <IconX aria-hidden="true" />
               Cancel
             </a>
           }
         />
       </PageTitle>
-      <p className="description">
-        Define the task and the criteria the judge will check.
-      </p>
+
       <Notice error={resourceError || harnessError} />
       {harnessError && (
-        <Button type="button" onClick={refreshHarnesses}>
+        <Button variant="outline" type="button" onClick={refreshHarnesses}>
+          <IconRefresh aria-hidden="true" />
           Retry loading harnesses
         </Button>
       )}
-      <form onSubmit={save} className="editor eval-editor">
-        <EvaluationMode value={value} onChange={setValue} />
-        <section>
-          <h2>Task</h2>
-          <p className="muted">
-            Describe what the agent should do in each session.
-          </p>
-          <Field label="Title">
-            <Input
-              required
-              maxLength={200}
-              placeholder="Add analytics to a Next.js app"
-              value={value.title}
-              onChange={(event) =>
-                setValue({ ...value, title: event.target.value })
-              }
+      <div className="editor-workspace">
+        <EditorSectionNav
+          key={armCount > 1 ? "experiment" : "open"}
+          creating={!initial}
+          experiment={armCount > 1}
+        />
+        <form onSubmit={save} className="eval-editor">
+          <section data-editor-section="eval-task" tabIndex={-1}>
+            <CardHeading
+              icon={IconDocument}
+              title="Task"
+              description="Give the evaluation a name and tell the agent what to do."
             />
-          </Field>
-          <Field label="Prompt">
-            <Textarea
-              required
-              rows={5}
-              placeholder="Configure PostHog. Capture an event when a user completes signup."
-              value={value.prompt}
-              onChange={(event) =>
-                setValue({ ...value, prompt: event.target.value })
-              }
-            />
-          </Field>
-        </section>
-        <EvalCriteria value={value} onChange={setValue} />
-        <EvalModels
-          value={value}
-          onChange={(next) => setValue(withJudgeMcpSupport(next, harnesses))}
-          harnesses={harnesses}
-          {...(!initial && {
-            recordings: {
-              files: value.files ?? [],
-              onChange: (files: PendingSessionFile[]) =>
-                setValue({ ...value, files }),
-            },
-          })}
-        />
-        <EvalResources
-          value={value}
-          onChange={setValue}
-          resources={resources}
-          refreshResources={refreshResources}
-          resourcesLoading={resourcesLoading}
-          judgeHarness={judgeHarness}
-        />
-        <ExperimentArms
-          refreshResources={refreshResources}
-          value={value}
-          onChange={setValue}
-          resources={resources}
-        />
-        <div className="form-actions">
-          <Notice error={error} />
-          <div className="eval-save-row">
-            <p className="section-note">
-              {value.criteria.length}{" "}
-              {value.criteria.length === 1 ? "criterion" : "criteria"} ·{" "}
-              {armCount > 1 &&
-                `${perArm} sessions per arm × ${armCount} arms = `}
-              {syntheticCount} synthetic{" "}
-              {syntheticCount === 1 ? "session" : "sessions"} per run
-              {fileCount > 0 && (
-                <>
-                  {" "}
-                  · {fileCount} organic{" "}
-                  {fileCount === 1 ? "session" : "sessions"} to judge on save
-                </>
-              )}
-            </p>
-            <Button
-              variant="primary"
-              disabled={saving || !harnesses}
-              type="submit"
-            >
-              {saving && <StatusIcon name="spinner" />}
-              {saving
-                ? "Saving..."
-                : fileCount > 0
-                  ? `Save and judge ${fileCount === 1 ? "file" : "files"}`
-                  : "Save evaluation"}
-            </Button>
+            <Field label="Title">
+              <Input
+                required
+                maxLength={200}
+                placeholder="Add analytics to a Next.js app"
+                value={value.title}
+                onChange={(event) =>
+                  setValue({ ...value, title: event.target.value })
+                }
+              />
+            </Field>
+            <Field label="Prompt">
+              <Textarea
+                required
+                rows={5}
+                placeholder="Configure PostHog. Capture an event when a user completes signup."
+                value={value.prompt}
+                onChange={(event) =>
+                  setValue({ ...value, prompt: event.target.value })
+                }
+              />
+            </Field>
+            <EvaluationMode value={value} onChange={setValue} />
+          </section>
+          <EvalCriteria value={value} onChange={setValue} />
+          <EvalModels
+            value={value}
+            onChange={(next) => setValue(withJudgeMcpSupport(next, harnesses))}
+            harnesses={harnesses}
+            {...(!initial && {
+              recordings: {
+                files: value.files ?? [],
+                onChange: (files: PendingSessionFile[]) =>
+                  setValue({ ...value, files }),
+              },
+            })}
+          />
+          <EvalResources
+            value={value}
+            onChange={setValue}
+            resources={resources}
+            refreshResources={refreshResources}
+            resourcesLoading={resourcesLoading}
+            judgeHarness={judgeHarness}
+          />
+          <ExperimentArms
+            refreshResources={refreshResources}
+            value={value}
+            onChange={setValue}
+            resources={resources}
+          />
+          <div className="form-actions">
+            <Notice error={error} />
+            <div className="eval-save-row">
+              <p className="section-note">
+                {value.criteria.length}{" "}
+                {value.criteria.length === 1 ? "criterion" : "criteria"} ·{" "}
+                {armCount > 1 &&
+                  `${perArm} sessions per arm × ${armCount} arms = `}
+                {syntheticCount} synthetic{" "}
+                {syntheticCount === 1 ? "session" : "sessions"} per run
+                {fileCount > 0 && (
+                  <>
+                    {" "}
+                    · {fileCount} organic{" "}
+                    {fileCount === 1 ? "session" : "sessions"} to judge on save
+                  </>
+                )}
+              </p>
+              <Button
+                variant="primary"
+                disabled={saving || !harnesses}
+                type="submit"
+              >
+                {saving ? (
+                  <StatusIcon name="spinner" />
+                ) : (
+                  <IconCheck aria-hidden="true" />
+                )}
+                {saving
+                  ? "Saving..."
+                  : fileCount > 0
+                    ? `Save and judge ${fileCount === 1 ? "file" : "files"}`
+                    : "Save evaluation"}
+              </Button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </>
   );
 }

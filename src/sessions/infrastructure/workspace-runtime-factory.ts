@@ -11,6 +11,8 @@ import type {
 import type { HarnessId } from "../../harnesses/domain/harness.js";
 import type { ExecutionSnapshot } from "../domain/execution-snapshot.js";
 import { WorkspaceRuntimeFactory } from "../domain/workspace-runtime.js";
+import { dockerCommand } from "./docker-command.js";
+import { reserveDockerContainer } from "./docker-resources.js";
 import { contains } from "./workspace-files.js";
 
 class LocalWorkspaceRuntime implements HarnessRuntime {
@@ -36,6 +38,7 @@ class DockerWorkspaceRuntime implements HarnessRuntime {
     private readonly root: string,
     private readonly container: string,
     readonly imageId: string,
+    private readonly release: () => void,
   ) {}
 
   static async start(
@@ -45,6 +48,7 @@ class DockerWorkspaceRuntime implements HarnessRuntime {
     harness: HarnessId,
     signal: AbortSignal,
     restoredImage?: string,
+    sessionId?: string,
   ) {
     const image =
       restoredImage ??
@@ -57,29 +61,44 @@ class DockerWorkspaceRuntime implements HarnessRuntime {
       ));
     if (!image) throw new Error("Docker did not return an image ID.");
 
-    const container = (
-      await control(
-        [
-          "run",
-          "--detach",
-          "--rm",
-          ...(restoredImage ? ["--pull=never"] : []),
-          "--mount",
-          `type=bind,source=${root},target=/stunthog`,
-          "--workdir",
-          "/stunthog/workspace",
-          image,
-          "sh",
-          "-c",
-          "while :; do sleep 3600; done",
-        ],
-        signal,
-      )
-    ).trim();
+    const reservation = reserveDockerContainer(harness, sessionId);
+    try {
+      const container = (
+        await dockerCommand(
+          [
+            "run",
+            "--detach",
+            "--rm",
+            ...(process.platform === "linux"
+              ? ["--add-host", "host.docker.internal:host-gateway"]
+              : []),
+            ...(restoredImage ? ["--pull=never"] : []),
+            ...reservation.labels.flatMap((label) => ["--label", label]),
+            "--mount",
+            `type=bind,source=${root},target=/stunthog`,
+            "--workdir",
+            "/stunthog/workspace",
+            image,
+            "sh",
+            "-c",
+            "while :; do sleep 3600; done",
+          ],
+          signal,
+        )
+      ).trim();
 
-    if (!container) throw new Error("Docker did not return a container ID.");
+      if (!container) throw new Error("Docker did not return a container ID.");
 
-    return new DockerWorkspaceRuntime(root, container, image);
+      return new DockerWorkspaceRuntime(
+        root,
+        container,
+        image,
+        reservation.release,
+      );
+    } catch (error) {
+      reservation.release();
+      throw error;
+    }
   }
 
   async process(command: ProcessCommand, cwd: string): Promise<ProcessCommand> {
@@ -121,7 +140,14 @@ class DockerWorkspaceRuntime implements HarnessRuntime {
   }
 
   async close(): Promise<void> {
-    await control(["rm", "--force", this.container]).catch(() => undefined);
+    try {
+      await dockerCommand(
+        ["rm", "--force", this.container],
+        AbortSignal.timeout(10000),
+      ).catch(() => undefined);
+    } finally {
+      this.release();
+    }
   }
 
   filePath(path: string): string {
@@ -185,6 +211,7 @@ export class DefaultWorkspaceRuntimeFactory extends WorkspaceRuntimeFactory {
     _workspace: string,
     signal: AbortSignal,
     harness: HarnessId,
+    sessionId?: string,
   ): Promise<HarnessRuntime> {
     if (environment?.executionMode !== "docker")
       return new LocalWorkspaceRuntime();
@@ -207,6 +234,7 @@ export class DefaultWorkspaceRuntimeFactory extends WorkspaceRuntimeFactory {
       harness,
       signal,
       environment.restoredImage,
+      sessionId,
     );
   }
 }
@@ -231,7 +259,7 @@ async function buildDockerImage(
     harness,
   );
   return (
-    await control(
+    await dockerCommand(
       ["build", "--quiet", "--file", build.dockerfile, build.context],
       signal,
     )
@@ -265,34 +293,6 @@ async function prepareDockerBuild(
     dockerfile: path,
     context: sourcePath ? dirname(sourcePath) : directory,
   };
-}
-
-function control(args: string[], signal?: AbortSignal): Promise<string> {
-  return new Promise((resolveCommand, reject) => {
-    const child = spawn("docker", args, {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    const abort = () => child.kill();
-
-    signal?.addEventListener("abort", abort, { once: true });
-    child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
-    child.once("error", reject);
-    child.once("close", (code) => {
-      signal?.removeEventListener("abort", abort);
-
-      if (signal?.aborted) reject(signal.reason);
-      else if (code === 0) resolveCommand(Buffer.concat(stdout).toString());
-      else
-        reject(
-          new Error(
-            `Docker exited with code ${code}: ${Buffer.concat(stderr).toString().trim()}`,
-          ),
-        );
-    });
-  });
 }
 
 function stream(args: string[], options: ShellOptions) {

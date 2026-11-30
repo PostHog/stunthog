@@ -1,3 +1,11 @@
+import {
+  IconArrowLeft,
+  IconEye,
+  IconGitBranch,
+  IconPlay,
+  IconRefresh,
+  IconX,
+} from "@posthog/icons";
 import { Button, Textarea } from "@posthog/quill";
 import { useEffect, useRef, useState } from "react";
 
@@ -156,6 +164,7 @@ export function TraceEditDialog({
         footer={
           <>
             <Button disabled={busy} onClick={() => setConfirm(false)}>
+              <IconArrowLeft aria-hidden="true" />
               Back to edit
             </Button>
             <Button
@@ -163,6 +172,7 @@ export function TraceEditDialog({
               disabled={busy}
               onClick={() => void run(true)}
             >
+              <IconGitBranch aria-hidden="true" />
               {busy ? "Starting branch…" : "Start branch"}
             </Button>
           </>
@@ -189,6 +199,7 @@ export function TraceEditDialog({
       footer={
         <>
           <Button type="button" onClick={onClose}>
+            <IconX aria-hidden="true" />
             Close
           </Button>
           <Button
@@ -197,6 +208,7 @@ export function TraceEditDialog({
             disabled={busy || !allowPreview}
             onClick={() => void run(false)}
           >
+            <IconEye aria-hidden="true" />
             {busy ? "Previewing…" : "Preview next action"}
           </Button>
           <Button
@@ -205,6 +217,7 @@ export function TraceEditDialog({
             disabled={busy || !allowFullRun}
             onClick={() => setConfirm(true)}
           >
+            <IconPlay aria-hidden="true" />
             Run as branch
           </Button>
         </>
@@ -213,7 +226,9 @@ export function TraceEditDialog({
       {!point && !error && <output>Loading trace entry…</output>}
       <Notice error={error} />
       {!point && error && (
-        <Button onClick={() => setRetry(retry + 1)}>Retry</Button>
+        <Button variant="outline" onClick={() => setRetry(retry + 1)}>
+          <IconRefresh aria-hidden="true" /> Retry
+        </Button>
       )}
       {point && (
         <div className="trace-edit ph-no-capture" data-ph-mask>

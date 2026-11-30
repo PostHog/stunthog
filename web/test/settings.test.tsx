@@ -6,6 +6,7 @@ import {
   type ApplicationSettingsData,
 } from "../../src/settings/domain/application-settings.js";
 import { EvalEditor } from "../src/evals/EvalEditor.js";
+import { DockerResourcesSection } from "../src/settings/DockerResourcesSection.js";
 import { SettingsPage } from "../src/settings/SettingsPage.js";
 
 const { cleanup, fireEvent, render, screen, waitFor } = await import(
@@ -23,6 +24,8 @@ test("session concurrency loads and saves from the settings page", async () => {
 
   const settings = ApplicationSettings.defaults().value;
   globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith("/api/settings/docker"))
+      return Response.json({ available: true, containers: [] });
     if (String(url).startsWith("/api/harnesses")) return Response.json([]);
     if (options?.method === "PUT") {
       saved = JSON.parse(String(options.body));
@@ -74,6 +77,8 @@ test("saved model and judge defaults prefill new evaluations without changing ex
 
   globalThis.fetch = async (url, options) => {
     switch (String(url).split("?")[0]) {
+      case "/api/settings/docker":
+        return Response.json({ available: true, containers: [] });
       case "/api/settings":
         if (options?.method === "PUT")
           settings = JSON.parse(String(options.body));
@@ -161,4 +166,44 @@ test("saved model and judge defaults prefill new evaluations without changing ex
   render(<EvalEditor />);
   await screen.findByText("No sessions selected");
   await screen.findByText("No judge selected");
+});
+
+test("Docker settings show live usage and confirm only unused containers for cleanup", async () => {
+  const active = {
+    id: "a".repeat(64),
+    name: "active-box",
+    state: "running",
+    owner: "session",
+    cpu: "12.5%",
+    memory: "50MiB / 2GiB",
+    disk: "21MB",
+  };
+  const unused = {
+    ...active,
+    id: "b".repeat(64),
+    name: "unused-box",
+    owner: "unused",
+  };
+  let containers = [active, unused];
+  let removed: unknown;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes("/containers") && options?.method === "DELETE") {
+      removed = JSON.parse(String(options.body));
+      containers = [active];
+      return Response.json({ removed: 1, failed: 0, skipped: 0 });
+    }
+    return Response.json({ available: true, containers });
+  };
+  render(<DockerResourcesSection />);
+  await screen.findByText("active-box");
+  assert.equal(screen.getAllByText("12.5%").length, 2);
+  fireEvent.click(screen.getByRole("button", { name: "Clean up unused (1)" }));
+  await screen.findByRole("dialog", { name: "Remove unused containers?" });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  assert.equal(removed, undefined);
+  fireEvent.click(screen.getByRole("button", { name: "Clean up unused (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove containers" }));
+  await screen.findByText("Removed 1 container.");
+  assert.deepEqual(removed, { ids: [unused.id] });
+  await waitFor(() => assert.equal(screen.queryByText("unused-box"), null));
 });

@@ -45,6 +45,9 @@
   white-space: pre-wrap;
 }
 .edit-affordance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--info-foreground);
   font-size: 12px;
 }
@@ -159,29 +162,99 @@
   .criterion-summary {
     gap: 8px;
   }
-  .criterion-summary .edit-affordance {
-    display: none;
-  }
 }
 
 .dialog-body {
   padding: 4px;
 }
 
+.editor-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1000px) minmax(180px, 240px);
+  grid-template-areas: "form nav";
+  align-items: start;
+  gap: clamp(16px, 2vw, 32px);
+}
+.eval-editor {
+  grid-area: form;
+  min-width: 0;
+}
+.eval-editor > section[data-editor-section] {
+  scroll-margin-top: 18px;
+}
+.editor-section-nav {
+  grid-area: nav;
+  position: sticky;
+  top: 18px;
+  padding-inline-start: 18px;
+  border-inline-start: 1px solid var(--border);
+}
+.editor-section-nav h2 {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: 0 0 8px;
+}
+.editor-section-links {
+  display: grid;
+  gap: 3px;
+}
+.editor-section-links button {
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: start;
+}
+.editor-section-links button[aria-current] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.editor-section-picker {
+  display: none;
+}
+@media (max-width: 1150px) {
+  .editor-workspace {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .editor-section-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    z-index: 2;
+    top: 0;
+    padding: 6px 0;
+    border-inline-start: 0;
+    background: var(--background);
+  }
+  .editor-section-nav h2 {
+    margin: 0;
+  }
+  .editor-section-links {
+    display: none;
+  }
+  .editor-section-picker {
+    display: block;
+    min-width: min(12rem, 100%);
+  }
+  .eval-editor > section[data-editor-section] {
+    scroll-margin-top: 70px;
+  }
+}
 .eval-editor > section {
-  margin-top: 16px;
-  padding: clamp(14px, 2vw, 22px);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin: 0 0 20px;
 }
-.eval-editor > section > .muted {
-  margin: 6px 0 16px;
+.settings-section .eval-model-section .card-icon,
+.eval-editor [role="tabpanel"] .card-icon {
+  display: none;
 }
-.eval-editor > section > h2 {
-  margin: 0;
-}
-.eval-editor > section > .field:last-child {
-  margin-bottom: 0;
+.settings-section .eval-model-section .card-heading,
+.eval-editor [role="tabpanel"] .card-heading {
+  border: 0;
+  margin: 16px 0 12px;
+  padding: 0;
 }
 .eval-editor .criteria-editor-list li {
   padding-inline: 8px;
@@ -206,11 +279,14 @@
 }
 
 .experiment-mode {
+  border: 0;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 .experiment-mode legend {
+  padding: 0;
   margin-bottom: 6px;
   font-weight: 600;
 }
@@ -233,4 +309,22 @@
   align-items: center;
   gap: 12px;
   margin: 12px 0;
+}
+
+.eval-editor > section > .model-selection-empty {
+  padding: 0;
+  border: 0;
+}
+.eval-editor > section > .model-summary-list,
+.eval-editor > section > .model-summary {
+  border: 0;
+  border-radius: 0;
+}
+.eval-editor .model-summary {
+  padding-inline: 0;
+}
+
+.experiment-arm-fields + section {
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
 }

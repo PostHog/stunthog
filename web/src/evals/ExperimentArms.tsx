@@ -1,3 +1,4 @@
+import { IconFlask, IconPlus, IconTrash } from "@posthog/icons";
 import {
   Button,
   Input,
@@ -8,7 +9,7 @@ import {
 } from "@posthog/quill";
 import { type ComponentProps, useState } from "react";
 import type { ExperimentArm } from "../../../src/evaluations/domain/evaluation.js";
-import { Field } from "../components.js";
+import { CardHeading, Field } from "../components.js";
 import { EvalOverrides } from "../overrides/EvalOverrides.js";
 import type { EvalDraft } from "../types.js";
 
@@ -112,17 +113,19 @@ export function ExperimentArms(props: ComponentProps<typeof EvalOverrides>) {
     setSelected(next.id);
   }
   return (
-    <section>
-      <div className="section-heading">
-        <h2>Experiment arms</h2>
+    <section data-editor-section="eval-overrides" tabIndex={-1}>
+      <CardHeading
+        icon={IconFlask}
+        title="Experiment arms"
+        description={
+          "Each arm uses the same task, models, resources, and judge. Select an arm to edit its overrides."
+        }
+      >
         <Button type="button" variant="outline" onClick={add}>
+          <IconPlus aria-hidden="true" />
           Add variant
         </Button>
-      </div>
-      <p className="muted">
-        Each arm uses the same task, models, resources, and judge. Select an arm
-        to edit its overrides.
-      </p>
+      </CardHeading>
       <Tabs value={arm.id} onValueChange={(id) => setSelected(String(id))}>
         <TabsList aria-label="Experiment arms">
           {arms.map((a) => (
@@ -145,6 +148,7 @@ export function ExperimentArms(props: ComponentProps<typeof EvalOverrides>) {
             </Field>
             {arm.id !== control.id && arms.length > 2 && (
               <Button
+                variant="destructive-outline"
                 type="button"
                 onClick={() => {
                   onChange({
@@ -154,6 +158,7 @@ export function ExperimentArms(props: ComponentProps<typeof EvalOverrides>) {
                   setSelected(control.id);
                 }}
               >
+                <IconTrash aria-hidden="true" />
                 Remove variant
               </Button>
             )}

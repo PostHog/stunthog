@@ -1,3 +1,4 @@
+import { IconStopFilled } from "@posthog/icons";
 import {
   Button,
   Tabs,
@@ -193,11 +194,16 @@ function SessionView({
           <Status value={session.status} />
           {active && (
             <Button
+              variant="destructive-outline"
               type="button"
               disabled={cancelling}
               onClick={() => void cancel()}
             >
-              {cancelling && <StatusIcon name="spinner" />}
+              {cancelling ? (
+                <StatusIcon name="spinner" />
+              ) : (
+                <IconStopFilled aria-hidden="true" />
+              )}
               {cancelling ? "Cancelling…" : "Cancel session"}
             </Button>
           )}

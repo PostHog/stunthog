@@ -1,3 +1,4 @@
+import { IconBolt, IconCheck, IconGear, IconRefresh } from "@posthog/icons";
 import { Button, Input } from "@posthog/quill";
 import { type FormEvent, useState } from "react";
 import {
@@ -5,11 +6,12 @@ import {
   type ApplicationSettingsData,
 } from "../../../src/settings/domain/application-settings.js";
 import { api, useApi } from "../api.js";
-import { Field, Notice, PageTitle } from "../components.js";
+import { CardHeading, Field, Notice, PageTitle } from "../components.js";
 import { EvalModels } from "../evals/EvalModels.js";
 import { Feedback, RequestState } from "../PageState.js";
 import { StatusIcon } from "../status/StatusIcon.js";
 import type { Harness } from "../types.js";
+import { DockerResourcesSection } from "./DockerResourcesSection.js";
 
 export function SettingsPage() {
   const { data, error, refresh } = useApi<ApplicationSettingsData>("/settings");
@@ -18,7 +20,7 @@ export function SettingsPage() {
     <>
       <PageTitle title="Settings" />
       <p className="description">
-        Control session concurrency and choose the defaults for new evaluations.
+        Manage session execution, Docker resources, and evaluation defaults.
       </p>
       {data ? (
         <SettingsForm initial={data} />
@@ -61,19 +63,12 @@ function SettingsForm({ initial }: { initial: ApplicationSettingsData }) {
 
   return (
     <form className="settings-form" onSubmit={(event) => void save(event)}>
-      <section className="settings-section">
-        <div className="settings-section-heading">
-          <span className="settings-section-icon" aria-hidden="true">
-            ↯
-          </span>
-          <div>
-            <h2>Session execution</h2>
-            <p>
-              Set the maximum number of agent sessions that can run at the same
-              time.
-            </p>
-          </div>
-        </div>
+      <section className="panel settings-section">
+        <CardHeading
+          icon={IconBolt}
+          title="Session execution"
+          description="Set how many agent sessions can run at the same time."
+        />
         <Field label="Concurrent agent sessions">
           <Input
             type="number"
@@ -96,22 +91,17 @@ function SettingsForm({ initial }: { initial: ApplicationSettingsData }) {
           more CPU, memory, Docker capacity, and provider quota.
         </p>
       </section>
-      <section className="settings-section">
-        <div className="settings-section-heading">
-          <span className="settings-section-icon" aria-hidden="true">
-            ⚙
-          </span>
-          <div>
-            <h2>Evaluation defaults</h2>
-            <p>
-              Choose session models and a judge for new evaluations. Existing
-              evaluations keep their configuration.
-            </p>
-          </div>
-        </div>
+      <DockerResourcesSection />
+      <section className="panel settings-section">
+        <CardHeading
+          icon={IconGear}
+          title="Evaluation defaults"
+          description="Choose the models and judge for new evaluations."
+        />
         <Notice error={error} />
         {error && (
-          <Button type="button" onClick={refresh}>
+          <Button variant="outline" type="button" onClick={refresh}>
+            <IconRefresh aria-hidden="true" />
             Retry loading harnesses
           </Button>
         )}
@@ -133,7 +123,11 @@ function SettingsForm({ initial }: { initial: ApplicationSettingsData }) {
       <Feedback message={message} />
       <div className="settings-actions">
         <Button type="submit" variant="primary" disabled={saving}>
-          {saving && <StatusIcon name="spinner" />}
+          {saving ? (
+            <StatusIcon name="spinner" />
+          ) : (
+            <IconCheck aria-hidden="true" />
+          )}
           {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>

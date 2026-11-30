@@ -1,3 +1,4 @@
+import { IconStethoscope } from "@posthog/icons";
 import {
   Button,
   Collapsible,
@@ -27,7 +28,11 @@ export function CredentialsPage() {
         <Button
           nativeButton={false}
           variant="outline"
-          render={<a href="#harnesses">Check harnesses</a>}
+          render={
+            <a href="#harnesses">
+              <IconStethoscope aria-hidden="true" /> Check harnesses
+            </a>
+          }
         />
       </PageTitle>
       <p className="description">
