@@ -213,22 +213,26 @@ export function LogPanel({
     }
     return hits;
   }, [query, searchIndex]);
+  const matchesFilter = (entry: TranscriptEntry, kind: string) =>
+    kind === "all" ||
+    (kind === "focus"
+      ? entry.kind !== "system"
+      : kind === "message"
+        ? entry.kind === "message" || entry.kind === "user"
+        : entry.kind === kind);
   const visible = entries.filter(
     (entry) =>
-      (filter === "all" ||
-        (filter === "focus"
-          ? entry.kind !== "system"
-          : entry.kind === filter)) &&
-      (!searching || matches.has(entry.id)),
+      matchesFilter(entry, filter) && (!searching || matches.has(entry.id)),
   );
-  const shown = more ? visible : visible.slice(0, 150);
+  const shown = more
+    ? visible
+    : visible.filter(
+        (entry, index) =>
+          index < 150 || entry.kind === "message" || entry.kind === "user",
+      );
   const model = phase === "agent" ? session : session.snapshot.evaluation.judge;
   const count = (kind: string) =>
-    entries.filter(
-      (entry) =>
-        kind === "all" ||
-        (kind === "focus" ? entry.kind !== "system" : entry.kind === kind),
-    ).length;
+    entries.filter((entry) => matchesFilter(entry, kind)).length;
 
   return (
     <div className="transcript">
@@ -328,6 +332,7 @@ export function LogPanel({
                 id={`trace-${initialPromptId}`}
                 className="transcript-prompt"
               >
+                <span className="transcript-speaker">You</span>
                 {prompt}
                 {editAction(initialPromptId)}
               </div>
@@ -336,6 +341,11 @@ export function LogPanel({
             <TranscriptRow
               key={entry.id}
               entry={entry}
+              syntheticUser={
+                phase === "agent" &&
+                !!session.snapshot.operator &&
+                entry.id !== recordedPrompt?.id
+              }
               foldPrompt={
                 phase === "agent" &&
                 !!session.snapshot.editedStart?.hasBackground &&

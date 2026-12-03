@@ -1,5 +1,6 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { HarnessRequest } from "../../domain/execution.js";
+import { executionTimeout } from "../execution-timeout.js";
 import { monitorSession } from "./limits.js";
 
 type ExecutableSession = Pick<
@@ -27,19 +28,32 @@ export async function executeSession(
   session: ExecutableSession,
   request: HarnessRequest,
 ): Promise<string> {
-  const monitor = monitorSession(session, request);
+  const deadline = executionTimeout(request.timeout, request.signal);
+  const { signal } = deadline;
+  const monitor = monitorSession(session, { ...request, signal });
 
   try {
     request.signal.throwIfAborted();
 
-    await session.prompt(request.prompt, { expandPromptTemplates: false });
-
-    await monitor.flush();
-
-    monitor.check();
-
-    return responseText(session);
+    let prompt = request.prompt;
+    while (true) {
+      await session.prompt(prompt, { expandPromptTemplates: false });
+      await monitor.flush();
+      monitor.check();
+      const text = responseText(session);
+      const reply = await request.onAssistantTurn?.(
+        text,
+        signal,
+        deadline.control,
+      );
+      monitor.check();
+      if (reply == null) return text;
+      if (!reply.trim()) throw new Error("The user reply is empty.");
+      monitor.check(true);
+      prompt = reply;
+    }
   } finally {
+    deadline.dispose();
     monitor.dispose();
 
     await monitor.flush();

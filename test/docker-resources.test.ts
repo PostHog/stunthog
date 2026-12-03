@@ -117,3 +117,108 @@ test(
     }
   },
 );
+
+test(
+  "Docker cleanup removes only a selected sidecar's empty owned networks",
+  { skip: !process.env.STUNTHOG_DOCKER_TEST, timeout: 60000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "stunthog-network-cleanup-"));
+    const previous = process.env.STUNTHOG_DATA_DIR;
+    process.env.STUNTHOG_DATA_DIR = root;
+    const first = reserveDockerContainer("network", crypto.randomUUID());
+    const second = reserveDockerContainer("network", crypto.randomUUID());
+    const networks: string[] = [];
+    const containers: string[] = [];
+    const createNetwork = async (labels: string[]) => {
+      const id = (
+        await dockerCommand([
+          "network",
+          "create",
+          ...labels.flatMap((label) => ["--label", label]),
+          `stunthog-cleanup-${crypto.randomUUID()}`,
+        ])
+      ).trim();
+      networks.push(id);
+      return id;
+    };
+    const createContainer = async (network: string, labels: string[]) => {
+      const id = (
+        await dockerCommand([
+          "run",
+          "--rm",
+          "--detach",
+          "--network",
+          network,
+          ...labels.flatMap((label) => ["--label", label]),
+          "--mount",
+          `type=bind,source=${root},target=/stunthog-proxy`,
+          "node:22-bookworm-slim",
+          "sleep",
+          "120",
+        ])
+      ).trim();
+      containers.push(id);
+      return id;
+    };
+    try {
+      const owned = await createNetwork(first.labels);
+      const unrelated = await createNetwork([]);
+      const shared = await createNetwork(second.labels);
+      const firstContainer = await createContainer(owned, first.labels);
+      await dockerCommand(["network", "connect", unrelated, firstContainer]);
+      const secondContainer = await createContainer(shared, second.labels);
+      const peer = await createContainer(shared, []);
+      first.release();
+      second.release();
+      const monitor = new LocalDockerResources();
+      const listed = (await monitor.usage()).containers;
+      assert.equal(
+        listed.find((row) => row.id === firstContainer)?.owner,
+        "unused",
+      );
+      assert.equal(
+        listed.find((row) => row.id === secondContainer)?.owner,
+        "unused",
+      );
+      assert.equal(
+        listed.some((row) => row.id === peer),
+        false,
+      );
+      assert.deepEqual(await monitor.clean([firstContainer, secondContainer]), {
+        removed: 2,
+        skipped: 0,
+        failed: 0,
+      });
+      await assert.rejects(
+        dockerCommand(["network", "inspect", owned]),
+        /not found|No such network/i,
+      );
+      for (const id of [unrelated, shared])
+        assert.equal(
+          JSON.parse(await dockerCommand(["network", "inspect", id])).length,
+          1,
+        );
+      assert.equal(
+        (
+          await dockerCommand([
+            "inspect",
+            "--format",
+            "{{.State.Running}}",
+            peer,
+          ])
+        ).trim(),
+        "true",
+      );
+    } finally {
+      first.release();
+      second.release();
+      for (const id of containers)
+        await dockerCommand(["rm", "--force", id]).catch(() => {});
+      for (const id of networks)
+        await dockerCommand(["network", "rm", id]).catch(() => {});
+      if (previous === undefined) delete process.env.STUNTHOG_DATA_DIR;
+      else process.env.STUNTHOG_DATA_DIR = previous;
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

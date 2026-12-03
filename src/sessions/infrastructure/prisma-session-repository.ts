@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import type { EvaluationData } from "../../evaluations/domain/evaluation.js";
 import { evaluationValues } from "../../evaluations/infrastructure/prisma-evaluation-repository.js";
 import type { HarnessResult } from "../../harnesses/domain/harness.js";
 import { Database } from "../../infrastructure/database.js";
+import { operatorUsage } from "../../operators/domain/operator.js";
 import type { ResponseCapture } from "../../overrides/domain/response-override.js";
 import type {
   EditedSessionStart,
@@ -111,6 +112,7 @@ export class PrismaSessionRepository extends SessionRepository {
         );
       snapshot.evaluation.prompt =
         typeof start === "string" ? start : start.task;
+      if (edited?.background.length) snapshot.operator = null;
       if (edited && fingerprint) {
         snapshot.editedStart = {
           label: edited.label,
@@ -216,23 +218,33 @@ export class PrismaSessionRepository extends SessionRepository {
     judge?: HarnessResult,
   ): Promise<void> {
     const data = session.snapshot();
-    const usages = [agent?.usage, judge?.usage].filter(
-      (usage) => usage !== undefined,
-    );
-    const completeCost =
-      usages.length === (session.origin === "organic" ? 1 : 2) &&
-      usages.every((usage) => usage.costUsd !== null);
-    const finished = ["completed", "failed", "cancelled"].includes(data.status);
-
     const previous = await this.db.session.findUniqueOrThrow({
       where: { id: session.id },
-      select: { startedAt: true },
+      select: { startedAt: true, agentResult: true, judgeResult: true },
     });
+    const savedAgent = previous.agentResult as HarnessResult | null;
+    const savedJudge = previous.judgeResult as HarnessResult | null;
+    const operatorEvents = await this.events(session.id, "operator");
+    const operator = operatorUsage(operatorEvents);
+    const attemptedOperator = operatorEvents.length > 0;
+    const usages = [
+      (agent ?? savedAgent)?.usage,
+      (judge ?? savedJudge)?.usage,
+      operator,
+    ].filter((usage) => usage !== undefined);
+    const completeCost =
+      usages.length ===
+        (session.origin === "organic" ? 1 : 2) + (attemptedOperator ? 1 : 0) &&
+      usages.every((usage) => usage.costUsd !== null);
+    const finished = ["completed", "failed", "cancelled"].includes(data.status);
 
     await this.db.session.update({
       where: { id: data.id },
       data: {
         status: data.status,
+        ...(attemptedOperator
+          ? { operatorUsage: operator ? json(operator) : Prisma.DbNull }
+          : {}),
         error: data.error ?? agent?.error ?? null,
         ...(agent ? { agentResult: json(agent) } : {}),
         ...(judge ? { judgeResult: json(judge) } : {}),
@@ -257,6 +269,7 @@ export class PrismaSessionRepository extends SessionRepository {
                 : null,
             }
           : {}),
+        ...(!completeCost && { costUsd: null }),
         ...(data.status === "running" && !previous.startedAt
           ? { startedAt: new Date() }
           : {}),
@@ -323,6 +336,14 @@ export class PrismaSessionRepository extends SessionRepository {
     });
 
     return events.map((entry) => entry.event);
+  }
+
+  async trace(sessionId: string) {
+    return this.db.sessionEvent.findMany({
+      where: { sessionId, phase: { in: ["agent", "response"] } },
+      orderBy: { sequence: "asc" },
+      select: { id: true, sequence: true, event: true },
+    });
   }
 
   async modifiedResponses(sessionId: string): Promise<ResponseCapture[]> {

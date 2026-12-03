@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { ProcessCommand } from "../domain/execution.js";
 import type { HarnessInput } from "../domain/harness.js";
+import { nativeTurnCounter } from "./external-events.js";
 
 // Native harnesses run as process groups so cancellation also stops their tool subprocesses.
 export async function runProcess(command: ProcessCommand, input: HarnessInput) {
@@ -21,6 +22,7 @@ export async function runProcess(command: ProcessCommand, input: HarnessInput) {
   let stderr = "";
   let failure: Error | undefined;
   let turns = 0;
+  const startsTurn = nativeTurnCounter();
   let pending = Promise.resolve();
   let forceStop: ReturnType<typeof setTimeout> | undefined;
   const kill = (signal: NodeJS.Signals) => {
@@ -74,13 +76,7 @@ export async function runProcess(command: ProcessCommand, input: HarnessInput) {
         stop();
       });
 
-    const type =
-      event && typeof event === "object" && "type" in event ? event.type : "";
-
-    if (
-      ["turn.started", "assistant", "step_start"].includes(String(type)) &&
-      ++turns > input.maxTurns
-    ) {
+    if (startsTurn(event) && ++turns > input.maxTurns) {
       failure = new Error("The session reached the turn limit.");
       stop();
     }

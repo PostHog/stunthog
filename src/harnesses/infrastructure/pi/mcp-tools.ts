@@ -26,6 +26,9 @@ export async function connectMcpTools(request: HarnessRequest) {
 
       const transport = server.url
         ? new StreamableHTTPClientTransport(new URL(server.url), {
+            ...(request.runtime?.fetch && {
+              fetch: request.runtime.fetch.bind(request.runtime),
+            }),
             ...(server.accessToken && {
               requestInit: {
                 headers: { Authorization: `Bearer ${server.accessToken}` },

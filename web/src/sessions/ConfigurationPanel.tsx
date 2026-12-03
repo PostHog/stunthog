@@ -101,6 +101,23 @@ export function ConfigurationPanel({ session }: { session: Session }) {
                 </dd>
               </div>
             )}
+            {!!environment?.networkInterceptions?.length && (
+              <div>
+                <dt>URL interception</dt>
+                <dd>
+                  <ul>
+                    {environment.networkInterceptions.map((rule) => (
+                      <li key={rule.sourceOrigin}>
+                        <code>{rule.sourceOrigin}</code>
+                        <small>
+                          Routes to <code>{rule.targetOrigin}</code>
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
           </dl>
         )}
       </section>
@@ -111,21 +128,45 @@ export function ConfigurationPanel({ session }: { session: Session }) {
           <p className="muted">The agent ran outside this evaluation.</p>
         ) : (
           <>
-            <dl className="configuration-fields">
-              <div>
-                <dt>Persona</dt>
-                <dd>
-                  {persona?.title ?? "None"}
-                  {persona && (
+            {persona && (
+              <dl className="configuration-fields">
+                <div>
+                  <dt>Agent persona</dt>
+                  <dd>
+                    {persona.title}
                     <p className="preserve-lines">{persona.description}</p>
-                  )}
-                </dd>
-              </div>
-            </dl>
+                  </dd>
+                </div>
+              </dl>
+            )}
             <Resources skills={snapshot.skills} mcps={snapshot.mcps} />
           </>
         )}
       </section>
+      {snapshot.operator && (
+        <section className="configuration-group">
+          <h2>Synthetic operator</h2>
+          <p>
+            Human actions{" "}
+            {snapshot.operator.allowHumanActions ? "allowed" : "disabled"}
+          </p>
+          <ModelReference
+            harness="openrouter"
+            model={snapshot.operator.model}
+          />
+          <dl className="configuration-fields">
+            <div>
+              <dt>Persona</dt>
+              <dd>
+                {snapshot.operator.persona.title}
+                <p className="preserve-lines">
+                  {snapshot.operator.persona.description}
+                </p>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
       <section className="configuration-group">
         <h2>Judge</h2>
         <ModelReference harness={judge.harness} model={judge.model} />

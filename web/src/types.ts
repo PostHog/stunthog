@@ -1,3 +1,4 @@
+import type { NetworkInterceptionRule } from "../../src/catalog/domain/network-interception.js";
 import type { EvaluationData } from "../../src/evaluations/domain/evaluation.js";
 import type { ModelSettingsData } from "../../src/evaluations/domain/model-settings.js";
 import type { HarnessResult } from "../../src/harnesses/domain/harness.js";
@@ -23,6 +24,7 @@ export interface Resource {
   executionMode?: "local" | "docker";
   dockerfilePath?: string | null;
   dockerfileContent?: string | null;
+  networkInterceptions?: NetworkInterceptionRule[];
   filePath?: string | null;
   content?: string | null;
   command?: string;
@@ -82,6 +84,7 @@ export interface Session {
   finishedAt: string | null;
   agentResult: HarnessResult | null;
   judgeResult: HarnessResult | null;
+  operatorUsage?: HarnessResult["usage"] | null;
   eval: { title: string };
 }
 export interface EvalRow {

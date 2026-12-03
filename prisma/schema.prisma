@@ -14,6 +14,8 @@ model Eval {
   revision      Int            @default(1)
   environmentId String?
   personaId     String?
+  operatorModel String?
+  operatorAllowHumanActions Boolean @default(false)
   experimentArms Json @default("[]")
   responseOverrides Json @default("[]")
   judge         Json
@@ -63,6 +65,7 @@ model Environment {
   executionMode  String   @default("local")
   dockerfilePath String?
   dockerfileContent String?
+  networkInterceptions Json @default("[]")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   evals          Eval[]
@@ -160,6 +163,7 @@ model Session {
   memo           String?
   agentResult    Json?
   judgeResult    Json?
+  operatorUsage  Json?
   behaviorDrift  Json?
   verdict        String?
   error          String?
@@ -178,12 +182,30 @@ model Session {
   toolCalls      ToolCall[]
   events         SessionEvent[]
   artifacts      SessionArtifact[]
+  humanActions   HumanAction[]
 
   @@index([evalId, createdAt])
   @@index([parentSessionId])
   @@index([rootSessionId])
   @@index([batchId])
   @@index([status])
+}
+
+model HumanAction {
+  id           String   @id @default(uuid())
+  sessionId    String
+  decisionId   String
+  status       String   @default("pending")
+  title        String
+  instructions String
+  url          String?
+  response     String?
+  createdAt    DateTime @default(now())
+  resolvedAt   DateTime?
+  session      Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, decisionId])
+  @@index([status, createdAt])
 }
 
 model SessionDecision {

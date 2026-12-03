@@ -23,6 +23,7 @@ export interface ShellOptions {
 export interface HarnessRuntime {
   readonly imageId?: string;
   readonly kind: "local" | "docker";
+  fetch?(input: string | URL, init?: RequestInit): Promise<Response>;
   filePath?(path: string): string;
   process(command: ProcessCommand, cwd: string): Promise<ProcessCommand>;
   shell(
@@ -43,6 +44,10 @@ export interface McpServer {
   arguments: string[];
   // Undefined exposes every tool, as agents get. A list exposes only those tools, as judges get.
   allowedTools?: string[];
+}
+
+export interface ConversationControl {
+  pauseTimeout(): () => void;
 }
 
 export interface HarnessRequest {
@@ -73,6 +78,11 @@ export interface HarnessRequest {
   rewrite?: Rewrite;
   onToolResponse?: (capture: ResponseCapture) => Promise<void>;
   onRawEvent?: (event: unknown) => Promise<void>;
+  onAssistantTurn?: (
+    text: string,
+    signal: AbortSignal,
+    control?: ConversationControl,
+  ) => Promise<string | null>;
   runtime?: HarnessRuntime;
 }
 

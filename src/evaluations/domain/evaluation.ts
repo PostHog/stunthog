@@ -29,6 +29,11 @@ export const experimentArmsSchema = z
 
 export type ExperimentArm = z.infer<typeof experimentArmsSchema>[number];
 
+export const operatorModelSchema = z
+  .string()
+  .trim()
+  .min(1, "Choose an operator model.");
+
 const schema = z
   .object({
     id: z.string().uuid(),
@@ -39,6 +44,8 @@ const schema = z
       .min(1),
     environmentId: z.string().uuid().nullable(),
     personaId: z.string().uuid().nullable(),
+    operatorModel: operatorModelSchema.nullable().optional(),
+    operatorAllowHumanActions: z.boolean().optional(),
     experimentArms: experimentArmsSchema.optional(),
     responseOverrides: rulesSchema.optional(),
     skillIds: z.array(z.string().uuid()),
@@ -72,6 +79,13 @@ export class Evaluation {
 
   static restore(input: unknown): Evaluation {
     const data = schema.parse(input);
+    if (data.operatorModel && !data.personaId)
+      throw new Error("Choose a persona for the operator model.");
+    if (
+      data.operatorAllowHumanActions &&
+      (!data.personaId || !data.operatorModel)
+    )
+      throw new Error("Add an operator before allowing human actions.");
     const criteria = data.criteria.map((criterion) =>
       Criterion.restore(criterion),
     );
@@ -111,6 +125,7 @@ export class Evaluation {
 
     return new Evaluation({
       ...data,
+      operatorAllowHumanActions: data.operatorAllowHumanActions ?? false,
       criteria,
       models,
       judge: ModelSettings.create(data.judge).value,

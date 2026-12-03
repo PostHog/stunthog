@@ -1,4 +1,4 @@
-import { IconStopFilled } from "@posthog/icons";
+import { IconPerson, IconStopFilled } from "@posthog/icons";
 import {
   Button,
   Tabs,
@@ -18,8 +18,11 @@ import { StatusIcon } from "../status/StatusIcon.js";
 import type { Session } from "../types.js";
 import { ConfigurationPanel } from "./ConfigurationPanel.js";
 import { FilesPanel } from "./FilesPanel.js";
+import { HumanActionsPanel } from "./HumanActionsPanel.js";
 import { LogPanel } from "./LogPanel.js";
 import { ModelBehaviorDrift } from "./ModelBehaviorDrift.js";
+import { NetworkInterceptionPanel } from "./NetworkInterceptionPanel.js";
+import { OperatorPanel } from "./OperatorPanel.js";
 import {
   type BranchRow,
   SessionBranches,
@@ -114,6 +117,13 @@ function SessionView({
     !!session?.interceptedCalls,
     active,
   );
+  const operatorTrace = useSessionEvents(
+    id,
+    "operator",
+    !!session.snapshot.operator,
+    active,
+  );
+  const [evidenceSequence, setEvidenceSequence] = useState<number>();
   const events = agentTrace.events;
   const captures = useMemo(() => {
     const bySequence = new Map<number, (typeof events)[number]>();
@@ -148,6 +158,24 @@ function SessionView({
     setJump((current) => ({ callId: "", entryId, visit: current.visit + 1 }));
     setTab("agent");
   }
+
+  useEffect(() => {
+    if (evidenceSequence === undefined) return;
+    const entry = agentEntries.find(
+      (item) =>
+        item.sequence === evidenceSequence ||
+        item.completedAt === evidenceSequence,
+    );
+    if (entry) {
+      setJump((current) => ({
+        callId: "",
+        entryId: entry.id,
+        visit: current.visit + 1,
+      }));
+      setEvidenceSequence(undefined);
+      setTab("agent");
+    }
+  }, [agentEntries, evidenceSequence]);
 
   async function cancel() {
     if (
@@ -233,6 +261,11 @@ function SessionView({
               <TabsTrigger value="judge">
                 <StatusIcon name="check" /> Judge logs
               </TabsTrigger>
+              {snapshot.operator && (
+                <TabsTrigger value="operator">
+                  <IconPerson aria-hidden="true" /> Operator
+                </TabsTrigger>
+              )}
               <TabsTrigger value="files">
                 <ResourceIcon name="folder" /> Files
               </TabsTrigger>
@@ -241,6 +274,12 @@ function SessionView({
               </TabsTrigger>
             </TabsList>
             <TabsContent keepMounted value="agent" className="session-log-view">
+              {snapshot.operator?.allowHumanActions && (
+                <HumanActionsPanel scope="session" resourceId={id} />
+              )}
+              {!!snapshot.environment?.networkInterceptions?.length && (
+                <NetworkInterceptionPanel sessionId={id} active={active} />
+              )}
               <LogPanel
                 key={jump.visit}
                 session={session}
@@ -273,6 +312,25 @@ function SessionView({
                 }
               />
             </TabsContent>
+            {snapshot.operator && (
+              <TabsContent value="operator">
+                <OperatorPanel
+                  session={session}
+                  events={operatorTrace.events}
+                  agentEntries={agentEntries}
+                  error={operatorTrace.error}
+                  onLoad={
+                    operatorTrace.more || operatorTrace.error
+                      ? () => void operatorTrace.load()
+                      : undefined
+                  }
+                  onEvidence={(sequence) => {
+                    setEvidenceSequence(sequence);
+                    if (agentTrace.more) void agentTrace.load(sequence);
+                  }}
+                />
+              </TabsContent>
+            )}
             <TabsContent value="files">
               <FilesPanel
                 id={id}

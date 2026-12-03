@@ -25,6 +25,7 @@ import type {
 import { EvaluationRepository } from "../../evaluations/domain/evaluation-repository.js";
 import { HarnessRegistry } from "../../harnesses/domain/harness-registry.js";
 import { redactText } from "../../harnesses/domain/redact-secrets.js";
+import { OperatorModels } from "../../operators/application/operator-models.js";
 import { SettingsService } from "../../settings/application/settings-service.js";
 import { DEFAULT_DOCKERFILE } from "../domain/default-dockerfile.js";
 import type {
@@ -62,6 +63,9 @@ export class StartSessions implements OnModuleDestroy {
     @Optional()
     @Inject(AnalyticsService)
     private readonly analytics?: AnalyticsService,
+    @Optional()
+    @Inject(OperatorModels)
+    private readonly operatorModels?: OperatorModels,
   ) {}
 
   async loadFiles(
@@ -123,13 +127,15 @@ export class StartSessions implements OnModuleDestroy {
       throw new Error("Add a model before you start a synthetic session.");
     this.queue.setConcurrency((await this.settings.get()).sessionConcurrency);
 
-    await this.checkModels(data, models);
+    await this.checkModels(data, models, !recordings);
     const resources = await this.catalog.list();
     const environment =
       resources.environments.find((entry) => entry.id === data.environmentId) ??
       null;
     const persona =
       resources.personas.find((entry) => entry.id === data.personaId) ?? null;
+    if (data.personaId && !recordings && !persona)
+      throw new Error("Choose an available operator persona.");
     const { experimentArms, ...shared } = data;
     const snapshot: ExecutionSnapshot = {
       evaluation: recordings ? { ...shared, responseOverrides: [] } : shared,
@@ -140,7 +146,18 @@ export class StartSessions implements OnModuleDestroy {
             !environment.dockerfileContent
           ? { ...environment, dockerfileContent: DEFAULT_DOCKERFILE }
           : environment,
-      persona: recordings ? null : persona,
+      persona: null,
+      operator:
+        persona && data.operatorModel && !recordings
+          ? {
+              persona: {
+                title: persona.title,
+                description: persona.description,
+              },
+              model: data.operatorModel,
+              allowHumanActions: data.operatorAllowHumanActions ?? false,
+            }
+          : null,
       skills: recordings
         ? []
         : await resolveSkills(resources.skills, data.skillIds),
@@ -230,6 +247,7 @@ export class StartSessions implements OnModuleDestroy {
   private async checkModels(
     data: EvaluationData,
     models: EvaluationData["models"],
+    checkOperator = true,
   ) {
     // Validate the complete batch before creating records or spending provider credits.
     const catalog = await this.harnesses.catalog();
@@ -253,6 +271,23 @@ export class StartSessions implements OnModuleDestroy {
         );
     }
 
+    if (
+      checkOperator &&
+      Boolean(data.personaId) !== Boolean(data.operatorModel)
+    )
+      throw new Error(
+        "Choose both a persona and an operator model before starting a session.",
+      );
+    if (checkOperator && data.operatorModel) {
+      const operatorModels = await this.operatorModels?.list();
+      if (!operatorModels?.some((model) => model.id === data.operatorModel))
+        throw new Error(
+          "Choose a supported OpenRouter model for the operator.",
+        );
+      if (!(await this.keys.read("openrouter")))
+        throw new Error("Add an OpenRouter key in API keys for the operator.");
+    }
+
     const judgeHarness = catalog.find(
       (entry) => entry.id === data.judge.harness,
     );
@@ -274,9 +309,10 @@ export class StartSessions implements OnModuleDestroy {
     record: boolean,
   ): ExecutionSnapshot {
     if ("origin" in session.model) return snapshot;
+    const frozen = structuredClone(snapshot);
     return record
-      ? { ...snapshot, promptCheckpoint: { ...session.model } }
-      : { ...snapshot, agentSettings: { ...session.model } };
+      ? { ...frozen, promptCheckpoint: { ...session.model } }
+      : { ...frozen, agentSettings: { ...session.model } };
   }
 
   private async providerSecrets() {
@@ -299,7 +335,11 @@ export class StartSessions implements OnModuleDestroy {
     const payload = JSON.stringify([start.task, start.background]);
     if ((await this.providerSecrets()).some((key) => payload.includes(key)))
       throw new Error("Remove the provider key from the session background.");
-    await this.checkModels(evaluation, [start.settings]);
+    await this.checkModels(
+      evaluation,
+      [start.settings],
+      !start.background.length,
+    );
     return this.branch(parentId, entryId, start, requestId);
   }
 
@@ -321,7 +361,11 @@ export class StartSessions implements OnModuleDestroy {
         if (typeof start === "string") {
           const model = job.snapshot.promptCheckpoint;
           if (!model) throw new Error("This session has no saved checkpoint.");
-          await this.checkModels(job.snapshot.evaluation, [model]);
+          await this.checkModels(
+            job.snapshot.evaluation,
+            [model],
+            Boolean(job.snapshot.operator),
+          );
         }
       } catch (error) {
         job.session.fail(

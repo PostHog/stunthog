@@ -64,7 +64,9 @@ export function SessionJudgment({ session }: { session: Session }) {
       <p className="muted">
         {session.origin === "organic"
           ? "Usage covers the judge for this import."
-          : "Usage includes the task agent and judge."}{" "}
+          : session.snapshot.operator
+            ? "Usage includes the task agent, operator, and judge."
+            : "Usage includes the task agent and judge."}{" "}
         Cost availability depends on the harness.
       </p>
     </aside>

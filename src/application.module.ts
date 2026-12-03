@@ -17,12 +17,20 @@ import { DefaultHarnessRegistry } from "./harnesses/harness-registry.js";
 import { PiHarness } from "./harnesses/infrastructure/pi-harness.js";
 import { EvaluationsController } from "./http/evaluations-controller.js";
 import { FilesystemController } from "./http/filesystem-controller.js";
+import { HumanActionsController } from "./http/human-actions-controller.js";
+import { OperatorController } from "./http/operator-controller.js";
 import { ResourcesController } from "./http/resources-controller.js";
 import { SessionsController } from "./http/sessions-controller.js";
 import { SettingsController } from "./http/settings-controller.js";
 import { ToolCallsController } from "./http/tool-calls-controller.js";
 import { TraceEditsController } from "./http/trace-edits-controller.js";
 import { Database } from "./infrastructure/database.js";
+import { HumanActions } from "./operators/application/human-actions.js";
+import { OperatorModels } from "./operators/application/operator-models.js";
+import { SyntheticOperator } from "./operators/application/synthetic-operator.js";
+import { HumanActionRepository } from "./operators/domain/human-action-repository.js";
+import { OpenRouterOperatorModels } from "./operators/infrastructure/openrouter-operator-models.js";
+import { PrismaHumanActionRepository } from "./operators/infrastructure/prisma-human-action-repository.js";
 import {
   DecisionModel,
   SingleCallLlm,
@@ -69,6 +77,10 @@ import { PrismaSettingsRepository } from "./settings/infrastructure/prisma-setti
     PiHarness,
     ProviderCreditsService,
     ModelRewriter,
+    SyntheticOperator,
+    HumanActions,
+    { provide: HumanActionRepository, useClass: PrismaHumanActionRepository },
+    { provide: OperatorModels, useClass: OpenRouterOperatorModels },
     { provide: DecisionModel, useClass: JevDecisionModel },
     { provide: SingleCallLlm, useClass: OpenRouterLlm },
     { provide: PreviewModel, useClass: NativePreviewModel },
@@ -96,6 +108,8 @@ import { PrismaSettingsRepository } from "./settings/infrastructure/prisma-setti
     },
   ],
   controllers: [
+    OperatorController,
+    HumanActionsController,
     EvaluationsController,
     FilesystemController,
     ResourcesController,

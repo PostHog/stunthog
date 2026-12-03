@@ -12,8 +12,8 @@ export const resourceInfo = {
     title: "Personas",
     singular: "persona",
     description:
-      "Define how an agent should approach the task. Persona instructions are included with the evaluation prompt.",
-    hint: "Describe the role, experience level, and constraints the agent should follow.",
+      "Describe the personality and context of a synthetic operator who responds as the user.",
+    hint: "Describe the role, experience, knowledge, and constraints this person brings to the task.",
   },
   skills: {
     kind: "skill",

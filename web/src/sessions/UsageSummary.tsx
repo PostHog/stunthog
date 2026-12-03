@@ -31,19 +31,28 @@ export function UsageSummary({ sessions }: { sessions: Session[] }) {
     }
   >();
 
-  // Group agent and judge usage by the model that actually incurred it.
+  // Keep each execution role visible when models are shared.
   for (const session of sessions) {
     for (const [phase, result] of [
       ["agent", session.agentResult],
       ["judge", session.judgeResult],
+      [
+        "operator",
+        session.snapshot.operator ? { usage: session.operatorUsage } : null,
+      ],
     ] as const) {
       if (!result) continue;
 
       const settings =
         phase === "agent"
           ? { harness: session.harness, model: session.model }
-          : session.snapshot.evaluation.judge;
-      const key = `${settings.harness} / ${settings.model}`;
+          : phase === "operator"
+            ? {
+                harness: "openrouter",
+                model: session.snapshot.operator?.model ?? "",
+              }
+            : session.snapshot.evaluation.judge;
+      const key = `${phase} · ${settings.harness} / ${settings.model}`;
       const value = groups.get(key) ?? {
         executions: 0,
         input: 0,
@@ -117,14 +126,14 @@ export function UsageSummary({ sessions }: { sessions: Session[] }) {
       <p className="muted">
         {sessions.every((s) => s.origin === "organic")
           ? "Usage covers the judge for this import."
-          : "Includes task agents and judges."}{" "}
+          : "Includes task agents, operators, and judges."}{" "}
         {executions > 0
           ? `Providers reported a cost for ${priced} of ${executions} executions. Actual charges can differ.`
           : "No usage records are available."}
       </p>
       {groups.size > 0 && (
         <Collapsible>
-          <CollapsibleTrigger>Usage by harness and model</CollapsibleTrigger>
+          <CollapsibleTrigger>Usage by role and model</CollapsibleTrigger>
           <CollapsibleContent>
             <div className="table-scroll">
               <Table fullWidth size="sm">
@@ -143,7 +152,8 @@ export function UsageSummary({ sessions }: { sessions: Session[] }) {
                   {[...groups.entries()].map(([key, value]) => (
                     <TableRow key={key}>
                       <TableCell>
-                        <ModelKey value={key} />
+                        <ModelKey value={key.split(" · ")[1] ?? key} />
+                        <small>{key.split(" · ")[0]}</small>
                       </TableCell>
                       <TableCell>{value.executions}</TableCell>
                       <TableCell>

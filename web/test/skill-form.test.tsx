@@ -103,6 +103,7 @@ test("an environment can clone a repository into a Docker workspace", async () =
     workspacePath: null,
     repositoryUrl: "https://github.com/PostHog/posthog.git",
     executionMode: "docker",
+    networkInterceptions: [],
     dockerfilePath: "/tmp/Dockerfile.hog",
     dockerfileContent: null,
   });

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ProcessCommand } from "../domain/execution.js";
 import type { HarnessInput } from "../domain/harness.js";
@@ -8,6 +8,7 @@ export async function externalCommand(
   id: "codex" | "claude" | "opencode",
   input: HarnessInput,
   shellHook?: string,
+  nativeSessionId?: string,
 ): Promise<ProcessCommand> {
   const managedWeb = input.responseOverrides?.some(
     (rule) => rule.target.kind === "web",
@@ -34,6 +35,21 @@ export async function externalCommand(
   if (id !== "claude" && input.mcps?.some((server) => server.allowedTools))
     throw new Error(`The ${id} harness cannot limit MCP tools.`);
 
+  if (input.onAssistantTurn) {
+    const state = join(input.directory, `${id}-state`);
+    await mkdir(state, { recursive: true });
+    const path = input.runtime?.filePath?.(state) ?? state;
+    if (id === "codex") env.CODEX_HOME = path;
+    if (id === "claude") env.CLAUDE_CONFIG_DIR = path;
+    if (id === "opencode") {
+      env.XDG_DATA_HOME = path;
+      env.XDG_STATE_HOME = path;
+      env.XDG_CONFIG_HOME = path;
+      env.XDG_CACHE_HOME = path;
+      delete env.OPENCODE_DB;
+    }
+  }
+
   const tokenVariable = (index: number) => `STUNTHOG_MCP_TOKEN_${index}`;
   for (const [index, server] of (input.mcps ?? []).entries()) {
     if (server.accessToken) env[tokenVariable(index)] = server.accessToken;
@@ -42,6 +58,12 @@ export async function externalCommand(
   if (id === "codex") {
     // Codex accepts a per-run key without redefining its reserved OpenAI provider.
     env.CODEX_API_KEY = input.apiKey;
+    const sandbox =
+      input.runtime?.kind === "docker"
+        ? "danger-full-access"
+        : input.tools.length
+          ? "workspace-write"
+          : "read-only";
 
     // With approval_policy="never", Codex rejects MCP calls unless each configured server pre-approves its tools.
     const mcpArgs = (input.mcps ?? []).flatMap((server, index) => [
@@ -76,16 +98,14 @@ export async function externalCommand(
       binary: "codex",
       args: [
         "exec",
+        ...(nativeSessionId ? ["resume"] : []),
         "--json",
-        "--ephemeral",
+        ...(input.onAssistantTurn ? [] : ["--ephemeral"]),
         "--ignore-user-config",
         "--skip-git-repo-check",
-        "--sandbox",
-        input.runtime?.kind === "docker"
-          ? "danger-full-access"
-          : input.tools.length
-            ? "workspace-write"
-            : "read-only",
+        ...(nativeSessionId
+          ? ["-c", `sandbox_mode=${JSON.stringify(sandbox)}`]
+          : ["--sandbox", sandbox]),
         "-c",
         "sandbox_workspace_write.network_access=true",
         "-c",
@@ -104,6 +124,7 @@ export async function externalCommand(
               input.runtime?.kind !== "docker" && process.platform === "win32",
             )
           : []),
+        ...(nativeSessionId ? [nativeSessionId] : []),
         "-",
       ],
       env,
@@ -154,6 +175,7 @@ export async function externalCommand(
       binary: "claude",
       args: [
         "--print",
+        ...(nativeSessionId ? ["--resume", nativeSessionId] : []),
         ...(shellHook
           ? [
               "--setting-sources",
@@ -259,6 +281,7 @@ export async function externalCommand(
     binary: "opencode",
     args: [
       "run",
+      ...(nativeSessionId ? ["--session", nativeSessionId] : []),
       ...(docker ? [] : ["--standalone"]),
       "--format",
       "json",

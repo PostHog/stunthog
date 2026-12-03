@@ -2,6 +2,74 @@
   display: inline-block;
   margin-bottom: 12px;
 }
+.human-actions {
+  flex-shrink: 0;
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  overflow: auto;
+}
+.session-log-view > .human-actions {
+  max-height: 55%;
+}
+.human-actions > header,
+.human-action-heading,
+.human-action-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.human-actions h2,
+.human-action-session > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.human-actions h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.human-actions :where(h2) svg,
+.human-action-session svg {
+  width: 16px;
+  height: 16px;
+}
+.human-action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.human-action-list > li {
+  padding-block: 14px;
+}
+.human-action-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.human-action-list > li:last-child {
+  padding-bottom: 0;
+}
+.human-action-heading h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.human-action-heading time {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.human-action-session {
+  margin-top: 6px;
+}
+.human-action-url {
+  overflow-wrap: anywhere;
+  margin-block: 10px;
+}
+.human-action-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .session-shell {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -71,7 +139,41 @@
 }
 .session-tabs > .session-log-view:not([hidden]) {
   display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+.network-interceptions {
+  flex: none;
+  min-width: 0;
+  max-height: 35%;
+  overflow: auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+.network-interceptions [data-slot="collapsible-trigger"] {
+  color: var(--foreground);
+}
+.network-interception-table {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.network-interception-table code {
+  display: block;
+  min-width: 160px;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.network-interception-table th,
+.network-interception-table td {
+  padding: 6px 8px;
+  vertical-align: top;
+}
+.network-interception-table td:nth-child(n + 3) {
+  font-variant-numeric: tabular-nums;
+}
+.network-interception-note {
+  margin: 6px 0 0;
+  font-size: 11px;
 }
 .session-inspector {
   min-height: 0;
@@ -397,4 +499,37 @@
 .branch-point {
   min-height: 24px;
   font-size: 11px;
+}
+
+.operator-panel {
+  padding: 20px;
+}
+.operator-panel > h2 {
+  margin: 0 0 8px;
+}
+.operator-decisions {
+  padding: 0;
+  list-style: none;
+}
+.operator-decisions > li {
+  margin-block: 16px;
+  padding-block: 16px;
+  border-top: 1px solid var(--border);
+}
+.operator-decisions header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.operator-decision-heading {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+.operator-evidence-link {
+  margin-inline-end: 8px;
+}
+
+.operator-status {
+  display: block;
+  margin-block: 12px;
 }

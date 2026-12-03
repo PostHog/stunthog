@@ -97,6 +97,30 @@ The eval page compares acceptance by model and criterion. Select a previous batc
 
 The **Sessions** page lists executions. Open a session to view its prompt, persona, harness, model, usage, duration, logs, input files, output files, runtime files, and judge feedback. Active pages refresh automatically. You can cancel an active or queued session.
 
+## Synthetic operators and human actions
+
+Add a **Synthetic operator** to an evaluation. Select a persona and a model. The persona defines the operator's personality and context. Each operator sees only its own session's trace and responds as the user.
+
+In the operator dialog, enable **Allow human actions** to let the operator request help. This setting defaults to off. Pending requests appear in the session's **Agent logs** and on the evaluation page. The evaluation page includes requests from all sessions, runs, and branches.
+
+Perform the requested action. Then select **Mark complete**. Select **Cannot complete** if you cannot perform it. Add optional notes with either result. The operator receives your report and resumes its own session. A completion report does not independently verify the external action.
+
+Time spent waiting for a human does not count toward the session timeout. Cancelling a session cancels its pending actions. Restarting StuntHog also cancels pending actions. Unfinished sessions do not resume.
+
+## URL interception
+
+Docker environments can route selected HTTP and HTTPS requests to a development server. The agent continues to use the original URLs.
+
+In **Environments**, select **Docker**. Under **URL interception**, select **Add URL rule**. Enter a source origin and a development origin, without paths. For example, route `https://us.posthog.com` to `http://host.docker.internal:8000`. Use `host.docker.internal` to reach a server on the computer that runs Docker.
+
+StuntHog forwards request paths and query strings. It preserves the original `Host` header and forwards the original scheme. Configure the development server to accept the source hostname and generate links with the source origin. StuntHog does not rewrite URLs in response bodies. Only listed origins use these routes.
+
+Interception blocks IPv6. It also blocks UDP on configured source ports, which prevents HTTP/3 from bypassing the proxy.
+
+Open **Agent logs → Intercepted URLs** to see source URLs, routed URLs, request counts, failures, and the last HTTP status. These counts refresh during execution and remain available in saved sessions. Recorded URLs omit query strings and fragments. Each session retains its original routing configuration.
+
+Your normal browser does not use these rules. Browser approvals require a browser connected to the same isolated network. URL interception does not automate browser approval. Enable human actions to request an approval from a person. For intercepted URLs, the request shows plain text and a routing warning instead of a browser link.
+
 ## Response overrides
 
 In an agent session, expand a tool result and select **Intercept**. Choose how StuntHog matches calls and edits their responses.
@@ -123,7 +147,7 @@ The **Harnesses** screen shows executable availability and model choices. Catalo
 
 Docker installs OpenCode 1.19.5 from npm and uses its `--variant` argument. Local OpenCode runs use v2 with `--standalone` and `provider/model#variant` syntax.
 
-Pi provides file tools, shell tools, HTTP fetching, and configured stdio MCP tools. Native harnesses use their own tools. Skill text is saved with each session and copied into each harness's skill directory. A persona is added to the session instructions. MCP configuration supports stdio commands and argument lists.
+Pi provides file tools, shell tools, HTTP fetching, and configured stdio MCP tools. Native harnesses use their own tools. Skill text is saved with each session and copied into each harness's skill directory. A persona provides the synthetic operator's personality and context. MCP configuration supports stdio commands and argument lists.
 
 Timeouts use **seconds**. Effort support depends on the model and harness. Native turn limits count events exposed by each harness and are not directly comparable. Codex exposes task turns, so its turn cap does not bound every internal model request. Use a timeout as well.
 

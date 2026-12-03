@@ -131,6 +131,34 @@ legend {
 .resource-icon {
   flex: 0 0 auto;
 }
+.network-interception-fields {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.network-interception-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+.network-interception-rule .field {
+  margin: 0;
+  min-width: 0;
+}
+.network-interception-help p {
+  margin: 4px 0;
+  font-size: 12px;
+}
+@media (max-width: 650px) {
+  .network-interception-rule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .network-interception-rule > button {
+    justify-self: start;
+  }
+}
 .path-input,
 .path-picker-location {
   display: grid;

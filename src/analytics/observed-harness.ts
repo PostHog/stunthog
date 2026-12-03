@@ -30,6 +30,7 @@ export function observedHarness(
       const started = new Date();
       const spanId = randomUUID();
       const seen = new Set<string>();
+      const codexUsage = new Map<string, number>();
       let generationStarted: number | undefined;
       let failed = true;
       const totals: Properties = {};
@@ -109,6 +110,7 @@ export function observedHarness(
                 cache.read,
               $ai_cache_creation_input_tokens:
                 usage.cache_creation_input_tokens ??
+                usage.cache_write_input_tokens ??
                 usage.cacheWrite ??
                 cache.write,
               $ai_total_cost_usd: openCode
@@ -122,8 +124,16 @@ export function observedHarness(
                 typeof value === "number" &&
                 Number.isFinite(value) &&
                 value >= 0
-              )
-                properties[key] = value;
+              ) {
+                // Codex restores cumulative token totals when it resumes a thread.
+                if (codex && input.onAssistantTurn) {
+                  properties[key] = Math.max(
+                    0,
+                    value - (codexUsage.get(key) ?? 0),
+                  );
+                  codexUsage.set(key, value);
+                } else properties[key] = value;
+              }
             }
             if (properties.$ai_total_cost_usd !== undefined)
               properties.$ai_cost_passthrough = true;

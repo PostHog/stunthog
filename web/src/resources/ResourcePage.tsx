@@ -260,5 +260,6 @@ function environmentConfiguration(resource: Resource) {
           : "Docker · built-in image"
       : "This computer";
 
-  return `${runtime} · ${source}`;
+  const rules = resource.networkInterceptions?.length ?? 0;
+  return `${runtime} · ${source}${rules ? ` · ${rules} URL ${rules === 1 ? "rule" : "rules"}` : ""}`;
 }

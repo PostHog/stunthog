@@ -72,6 +72,8 @@ export class LocalDockerResources extends DockerResources {
         "--no-trunc",
         "--filter",
         "volume=/stunthog",
+        "--filter",
+        "volume=/stunthog-proxy",
         ...(withSize ? ["--size"] : []),
         "--format",
         format,
@@ -168,6 +170,31 @@ export class LocalDockerResources extends DockerResources {
     // A lease is never acquired again. Remove only the immutable IDs the user reviewed.
     for (const container of candidates) {
       try {
+        let networks: string[] = [];
+        let ownerLabels: Record<string, string> = {};
+        if (container.harness === "network" && container.owner === "unused") {
+          const [details] = JSON.parse(
+            await dockerCommand(
+              ["inspect", container.id],
+              AbortSignal.timeout(10000),
+            ),
+          ) as {
+            Config: { Labels: Record<string, string> | null };
+            NetworkSettings: {
+              Networks: Record<string, { NetworkID: string }>;
+            };
+          }[];
+          ownerLabels = details?.Config.Labels ?? {};
+          if (
+            ownerLabels[`${prefix}workspace`] !== scope() ||
+            ownerLabels[`${prefix}harness`] !== "network" ||
+            hasOwner(ownerLabels[`${prefix}lease`] ?? "")
+          )
+            continue;
+          networks = Object.values(details?.NetworkSettings.Networks ?? {})
+            .map((network) => network.NetworkID)
+            .filter((id) => idPattern.test(id));
+        }
         await dockerCommand(
           container.owner === "legacy"
             ? ["rm", container.id]
@@ -175,6 +202,34 @@ export class LocalDockerResources extends DockerResources {
           AbortSignal.timeout(10000),
         );
         removed++;
+        for (const id of networks) {
+          try {
+            const [network] = JSON.parse(
+              await dockerCommand(
+                ["network", "inspect", id],
+                AbortSignal.timeout(10000),
+              ),
+            ) as {
+              Labels: Record<string, string> | null;
+              Containers: Record<string, unknown> | null;
+            }[];
+            if (
+              network &&
+              !Object.keys(network.Containers ?? {}).length &&
+              ["workspace", "lease", "harness", "session"].every(
+                (name) =>
+                  network.Labels?.[`${prefix}${name}`] ===
+                  ownerLabels[`${prefix}${name}`],
+              )
+            )
+              await dockerCommand(
+                ["network", "rm", id],
+                AbortSignal.timeout(10000),
+              );
+          } catch {
+            // Docker can retain a network while another container uses its namespace.
+          }
+        }
       } catch (error) {
         if (
           !(error instanceof Error && /No such container/i.test(error.message))

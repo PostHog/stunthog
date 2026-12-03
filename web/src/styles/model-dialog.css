@@ -62,3 +62,17 @@
   font-size: 11px;
   color: var(--info-foreground);
 }
+
+.operator-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.operator-selection > div {
+  display: grid;
+  gap: 6px;
+}
+.operator-personas {
+  height: min(120px, 20dvh);
+}

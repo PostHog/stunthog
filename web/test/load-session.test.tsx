@@ -16,6 +16,7 @@ test("load session keeps the file and memo on error, then selects the new run", 
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith("/api/evals/e?")) return Response.json(fixture);
     if (String(url).startsWith("/api/sessions?")) return Response.json([]);
+    if (String(url).startsWith("/api/human-actions?")) return Response.json([]);
     if (String(url).startsWith("/api/resources?"))
       return Response.json(resources);
     assert.equal(url, "/api/evals/e/session-file");
@@ -159,7 +160,7 @@ test("a new evaluation can stage files alongside models and save with only organ
   }
 });
 
-test("the evaluation session list shows both sources across runs", async () => {
+test("the session filter does not hide pending human actions from other runs or branches", async () => {
   const oldFetch = globalThis.fetch;
   const fixture = evaluation();
   const previousUrl = window.location.href;
@@ -181,6 +182,26 @@ test("the evaluation session list shows both sources across runs", async () => {
   };
   globalThis.fetch = async (url) => {
     if (String(url).startsWith("/api/evals/e?")) return Response.json(fixture);
+    if (String(url).startsWith("/api/human-actions?")) {
+      assert.equal(
+        new URL(String(url), "http://localhost").searchParams.get("evalId"),
+        fixture.id,
+      );
+      return Response.json([
+        {
+          id: "action",
+          sessionId: "branch-from-prior-run",
+          evalId: fixture.id,
+          status: "pending",
+          title: "Approve branch login",
+          instructions: "Approve the test code.",
+          url: null,
+          model: "gpt",
+          harness: "codex",
+          createdAt: "2026-12-03T12:00:00Z",
+        },
+      ]);
+    }
     if (String(url).startsWith("/api/sessions?"))
       return Response.json([
         {
@@ -206,6 +227,12 @@ test("the evaluation session list shows both sources across runs", async () => {
     fireEvent.click(toggle);
     await waitFor(() =>
       assert.equal(screen.queryByText("Synthetic", { exact: true }), null),
+    );
+    const pending = screen.getByRole("region", { name: "Human actions" });
+    within(pending).getByText("Approve branch login");
+    assert.equal(
+      within(pending).getByRole("link").getAttribute("href"),
+      "#sessions/branch-from-prior-run",
     );
     fireEvent.click(toggle);
     await screen.findByText("Synthetic", { exact: true });
@@ -325,7 +352,9 @@ test("experiment results compare assessed checks within the selected batch", asy
               ...sessions,
               { ...sessions[1], id: "historical", batchId: "prior" },
             ]
-          : resources,
+          : String(url).startsWith("/api/human-actions?")
+            ? []
+            : resources,
     );
   try {
     render(<EvalDetail id={fixture.id} />);

@@ -11,7 +11,7 @@ import {
   selectionField,
 } from "./ResourceSelection.js";
 
-const kinds = ["environments", "personas", "skills", "mcps"] as const;
+const kinds = ["environments", "skills", "mcps"] as const;
 const judgeKinds = ["skills", "mcps"] as const;
 
 export function EvalResources({
@@ -30,7 +30,7 @@ export function EvalResources({
   judgeHarness?: Harness;
 }) {
   const [creating, setCreating] = useState<{
-    kind: ResourceKind;
+    kind: Exclude<ResourceKind, "personas">;
     target: ResourceTarget;
   } | null>(null);
   const [created, setCreated] = useState<Resources>({
@@ -41,7 +41,7 @@ export function EvalResources({
   });
 
   function saved(
-    kind: ResourceKind,
+    kind: Exclude<ResourceKind, "personas">,
     target: ResourceTarget,
     resource: Resource,
   ) {
@@ -58,14 +58,14 @@ export function EvalResources({
     } else
       onChange({
         ...value,
-        [kind === "environments" ? "environmentId" : "personaId"]: resource.id,
+        environmentId: resource.id,
       });
 
     setCreating(null);
     refreshResources();
   }
 
-  function options(kind: ResourceKind) {
+  function options(kind: Exclude<ResourceKind, "personas">) {
     const listed = resources?.[kind] ?? [];
 
     return [

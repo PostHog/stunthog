@@ -31,6 +31,10 @@ function DetailLabel({
 
 export function SessionMetadata({ session }: { session: Session }) {
   const snapshot = session.snapshot;
+  const partialTokens =
+    !!snapshot.operator &&
+    !session.operatorUsage &&
+    session.totalTokens != null;
 
   return (
     <dl className="session-metadata">
@@ -46,10 +50,16 @@ export function SessionMetadata({ session }: { session: Session }) {
       )}
       {session.origin !== "organic" && (
         <>
-          <div>
-            <DetailLabel icon={IconPerson}>Persona</DetailLabel>
-            <dd>{snapshot.persona?.title ?? "None"}</dd>
-          </div>
+          {(snapshot.operator || snapshot.persona) && (
+            <div>
+              <DetailLabel icon={IconPerson}>
+                {snapshot.operator ? "Synthetic operator" : "Agent persona"}
+              </DetailLabel>
+              <dd>
+                {snapshot.operator?.persona.title ?? snapshot.persona?.title}
+              </dd>
+            </div>
+          )}
           <div>
             <DetailLabel icon={IconFolder}>Environment</DetailLabel>
             <dd>{snapshot.environment?.title ?? "Empty workspace"}</dd>
@@ -94,21 +104,32 @@ export function SessionMetadata({ session }: { session: Session }) {
         <DetailLabel icon={IconSort}>Tokens in / out</DetailLabel>
         <dd>
           {number(session.inputTokens)} / {number(session.outputTokens)}
+          {partialTokens && " (partial)"}
         </dd>
       </div>
       <div>
         <DetailLabel icon={IconDatabase}>Cache read / write</DetailLabel>
         <dd>
           {number(session.cacheRead)} / {number(session.cacheWrite)}
+          {partialTokens && " (partial)"}
         </dd>
       </div>
       <div>
         <DetailLabel icon={IconStack}>Total tokens</DetailLabel>
-        <dd>{number(session.totalTokens)}</dd>
+        <dd>
+          {number(session.totalTokens)}
+          {partialTokens && " (partial)"}
+        </dd>
       </div>
       <div>
         <DetailLabel icon={IconReceipt}>Estimated USD</DetailLabel>
         <dd>{money(session.costUsd)}</dd>
+        {snapshot.operator && (
+          <dd className="muted">
+            Operator · {snapshot.operator.model} ·{" "}
+            {money(session.operatorUsage?.costUsd)}
+          </dd>
+        )}
         {(
           [
             ["Agent", session.agentResult, session.model],

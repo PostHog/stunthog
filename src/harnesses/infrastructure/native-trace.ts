@@ -10,6 +10,25 @@ export function nativeTrace(raw: unknown): string {
   const item = object(event.item);
   const part = object(event.part);
   const state = object(part.state);
+  if (event.type === "user") {
+    const content = object(event.message).content;
+    const text =
+      typeof content === "string"
+        ? content
+        : Array.isArray(content)
+          ? content
+              .map((block) =>
+                object(block).type === "text" ? object(block).text : "",
+              )
+              .filter((text) => typeof text === "string")
+              .join("\n")
+          : "";
+    if (!text.trim()) return "";
+    return stripVTControlCharacters(text)
+      .split("\n")
+      .map((line) => `You > ${line}`)
+      .join("\n");
+  }
   let text = "";
 
   if (["turn.started", "step_start"].includes(String(event.type)))
@@ -32,5 +51,7 @@ export function nativeTrace(raw: unknown): string {
 export function printNativeTrace(label: string, event: unknown): void {
   const text = nativeTrace(event);
 
-  if (text) process.stdout.write(`${chalk.cyan(`[${label}]`)} ${text}\n`);
+  if (text)
+    for (const line of text.split("\n"))
+      process.stdout.write(`${chalk.cyan(`[${label}]`)} ${line}\n`);
 }

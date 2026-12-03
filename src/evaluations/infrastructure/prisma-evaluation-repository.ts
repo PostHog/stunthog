@@ -32,6 +32,8 @@ export class PrismaEvaluationRepository extends EvaluationRepository {
       revision: record.revision,
       environmentId: record.environmentId,
       personaId: record.personaId,
+      operatorModel: record.operatorModel,
+      operatorAllowHumanActions: record.operatorAllowHumanActions,
       experimentArms: record.experimentArms,
       responseOverrides: record.responseOverrides,
       judge: record.judge,
@@ -94,6 +96,8 @@ export function evaluationValues(data: EvaluationData) {
     revision: data.revision,
     environmentId: data.environmentId,
     personaId: data.personaId,
+    operatorModel: data.operatorModel ?? null,
+    operatorAllowHumanActions: data.operatorAllowHumanActions ?? false,
     judge: data.judge as unknown as Prisma.InputJsonValue,
     criteria: {
       create: data.criteria.map((criterion, position) => ({

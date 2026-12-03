@@ -12,6 +12,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { Database } from "../infrastructure/database.js";
 import { StartSessions } from "../sessions/application/start-sessions.js";
+import { summarizeNetworkInterceptions } from "../sessions/domain/network-interception.js";
 
 @Controller("api/sessions")
 export class SessionsController {
@@ -166,6 +167,21 @@ export class SessionsController {
     return { ...session, interceptedCalls: counts.get(id) ?? 0 };
   }
 
+  @Get(":id/network-interceptions")
+  async networkInterceptions(@Param("id") id: string) {
+    const session = await this.db.session.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!session) throw new NotFoundException("Session not found.");
+    const events = await this.db.sessionEvent.findMany({
+      where: { sessionId: id, phase: "network" },
+      orderBy: { sequence: "asc" },
+      select: { event: true },
+    });
+    return summarizeNetworkInterceptions(events.map((row) => row.event));
+  }
+
   @Get(":id/branches")
   async branches(@Param("id") id: string) {
     const current = await this.db.session.findUniqueOrThrow({
@@ -212,12 +228,14 @@ export class SessionsController {
   ) {
     const cursor = z.coerce.number().int().nonnegative().parse(after);
     if (view) {
-      const phase = z.enum(["agent", "judge", "intercepts"]).parse(view);
+      const phase = z
+        .enum(["agent", "judge", "intercepts", "operator", "network"])
+        .parse(view);
       // The readable transcript uses final messages. The raw event endpoint retains all streaming updates.
       const condition =
         phase === "intercepts"
           ? Prisma.sql`phase='response' AND json_type(event,'$.ruleId')='text'`
-          : Prisma.sql`phase IN (${Prisma.join(phase === "agent" ? ["agent", "response"] : ["judge"])}) AND COALESCE(json_extract(event,'$.type'),'') NOT IN ('message_update','message_start','turn_start','turn_end','agent_start','agent_end')`;
+          : Prisma.sql`phase IN (${Prisma.join(phase === "agent" ? ["agent", "response"] : [phase])}) AND COALESCE(json_extract(event,'$.type'),'') NOT IN ('message_update','message_start','turn_start','turn_end','agent_start','agent_end')`;
       return this.readEventWindow(sessionId, cursor, condition);
     }
     return this.db.sessionEvent.findMany({

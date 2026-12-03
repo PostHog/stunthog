@@ -4,6 +4,7 @@ import {
   IconFlask,
   IconFolder,
   IconListCheck,
+  IconPerson,
   IconShuffle,
   IconTerminal,
 } from "@posthog/icons";
@@ -36,6 +37,7 @@ export function EditorSectionNav({
       icon: IconTerminal,
     },
     { id: "eval-judge", label: "Judge", icon: IconCheckCircle },
+    { id: "eval-operator", label: "Synthetic operator", icon: IconPerson },
     {
       id: "eval-resources",
       label: "Environment and resources",

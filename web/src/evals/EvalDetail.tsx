@@ -25,6 +25,7 @@ import { CardHeading, Field, Notice, PageTitle } from "../components.js";
 import { ModelKey } from "../models/ModelReference.js";
 import { ResponseOverrideList } from "../overrides/ResponseOverrideList.js";
 import { Feedback, RequestState } from "../PageState.js";
+import { HumanActionsPanel } from "../sessions/HumanActionsPanel.js";
 import { SessionsTable } from "../sessions/SessionList.js";
 import { isActive } from "../sessions/session-filters.js";
 import { UsageSummary } from "../sessions/UsageSummary.js";
@@ -250,6 +251,7 @@ export function EvalDetail({ id }: { id: string }) {
       </p>
       <Notice error={runError || (allSessions ? sessionsError : undefined)} />
       <Feedback message={message} />
+      <HumanActionsPanel scope="evaluation" resourceId={id} />
       {starting && (
         <output className="loading-state">
           <StatusIcon name="spinner" />

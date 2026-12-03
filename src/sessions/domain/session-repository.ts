@@ -6,8 +6,8 @@ import type {
   ExecutionSnapshot,
 } from "./execution-snapshot.js";
 import type { Session } from "./session.js";
-
 import type { SessionFile } from "./session-file.js";
+import type { TraceEvent } from "./transcript/types.js";
 
 export abstract class SessionRepository {
   abstract insert(
@@ -48,5 +48,6 @@ export abstract class SessionRepository {
     event: unknown,
   ): Promise<void>;
   abstract events(sessionId: string, phase: string): Promise<unknown[]>;
+  abstract trace(sessionId: string): Promise<TraceEvent[]>;
   abstract modifiedResponses(sessionId: string): Promise<ResponseCapture[]>;
 }

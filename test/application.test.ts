@@ -18,6 +18,7 @@ import { ApiErrorFilter } from "../src/http/api-error-filter.js";
 import { SessionsController } from "../src/http/sessions-controller.js";
 import { Database } from "../src/infrastructure/database.js";
 import { migrateDatabase } from "../src/infrastructure/migrations.js";
+import { HumanActionRepository } from "../src/operators/domain/human-action-repository.js";
 import type { ResponseRule } from "../src/overrides/domain/response-override.js";
 import {
   PreviewModel,
@@ -56,11 +57,6 @@ async function verifyApplicationPersistence() {
       title: "Sample",
       workspacePath: f.workspace,
     });
-    const persona = Resource.create({
-      kind: "persona",
-      title: "Engineer",
-      description: "Verify all changes.",
-    });
     const skill = Resource.create({
       kind: "skill",
       title: "Inspect the code",
@@ -69,7 +65,6 @@ async function verifyApplicationPersistence() {
     });
 
     await catalog.save(environment);
-    await catalog.save(persona);
     await catalog.save(skill);
 
     const vault = new KeyVault(db);
@@ -111,11 +106,9 @@ async function verifyApplicationPersistence() {
       models: [model],
       judge: model,
       environmentId: environment.value.id,
-      personaId: persona.value.id,
+      personaId: null,
       skillIds: [skill.value.id],
     });
-
-    await assert.rejects(catalog.delete("persona", persona.value.id));
 
     let judgeCalls = 0;
     const agentPrompts = new Map<string, string>();
@@ -150,7 +143,7 @@ async function verifyApplicationPersistence() {
         } else {
           agentPrompts.set(input.label, input.prompt);
           assert.deepEqual(input.responseOverrides, expectedRules);
-          assert.match(input.persona ?? "", /Verify all changes/);
+          assert.equal(input.persona, undefined);
           assert.equal(
             await readFile(join(input.workspace, "app.ts"), "utf8"),
             "original",
@@ -458,6 +451,60 @@ async function verifyApplicationPersistence() {
         get: () => importJudge,
       });
       await app.listen(0, "127.0.0.1");
+      const actionSession = await db.session.create({
+        data: {
+          evalId: multi.id,
+          batchId: crypto.randomUUID(),
+          model: "controlled",
+          status: "running",
+          snapshot: { operator: { allowHumanActions: true } },
+        },
+      });
+      const action = await app
+        .get(HumanActionRepository)
+        .request(actionSession.id, "browser-approval", {
+          title: "Approve the login",
+          instructions: "Approve the development login.",
+          url: null,
+        });
+      const actionsUrl = `${await app.getUrl()}/api/human-actions`;
+      for (const filter of [
+        `evalId=${multi.id}`,
+        `sessionId=${actionSession.id}`,
+      ]) {
+        const response = await fetch(`${actionsUrl}?${filter}&refresh=1`);
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), [action]);
+      }
+      assert.equal((await fetch(actionsUrl)).status, 400);
+      assert.equal(
+        (
+          await fetch(
+            `${actionsUrl}?evalId=${multi.id}&sessionId=${actionSession.id}`,
+          )
+        ).status,
+        400,
+      );
+      const actionResponse = await fetch(`${actionsUrl}/${action.id}/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "completed",
+          response: "Approved. test-secret",
+        }),
+      });
+      assert.equal(actionResponse.status, 201);
+      assert.equal(
+        (await actionResponse.json()).response,
+        "Approved. [redacted]",
+      );
+      assert.deepEqual(
+        await (
+          await fetch(`${actionsUrl}?evalId=${multi.id}&refresh=2`)
+        ).json(),
+        [],
+      );
+      await db.session.delete({ where: { id: actionSession.id } });
       const uploadUrl = `${await app.getUrl()}/api/evals/${multi.id}/session-file`;
       const upload = (body: FormData) =>
         fetch(uploadUrl, { method: "POST", body });

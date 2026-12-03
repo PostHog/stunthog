@@ -168,3 +168,49 @@ test("AI spans separate repeated judge attempts and retain failure without leaki
     /private provider error/,
   );
 });
+
+test("resumed Codex telemetry reports token deltas from cumulative native usage", async () => {
+  const captured: Parameters<CaptureAi>[] = [];
+  const harness: Harness = {
+    id: "codex",
+    title: "Codex",
+    provider: "openai",
+    binary: "codex",
+    supportsMcp: true,
+    judgeSupportsMcp: false,
+    models: async () => [],
+    run: async (request) => {
+      for (const factor of [1, 2]) {
+        await request.onRawEvent({ type: "turn.started" });
+        await request.onRawEvent({
+          type: "turn.completed",
+          usage: {
+            input_tokens: 10 * factor,
+            output_tokens: 5 * factor,
+            cached_input_tokens: 2 * factor,
+            cache_write_input_tokens: factor,
+          },
+        });
+      }
+      return {
+        label: "test",
+        text: "Done",
+        status: "completed",
+        durationMs: 1,
+      };
+    },
+  };
+  await observedHarness(
+    harness,
+    (...args) => captured.push(args),
+    "session",
+    "agent",
+  ).run({ ...input, onAssistantTurn: async () => null });
+  assert.equal(captured.length, 3);
+  for (const entry of captured.slice(0, 2)) {
+    assert.equal(entry[1].$ai_input_tokens, 10);
+    assert.equal(entry[1].$ai_output_tokens, 5);
+    assert.equal(entry[1].$ai_cache_read_input_tokens, 2);
+    assert.equal(entry[1].$ai_cache_creation_input_tokens, 1);
+  }
+});

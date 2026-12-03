@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { Database } from "../../infrastructure/database.js";
+import { networkInterceptionsSchema } from "../domain/network-interception.js";
 import type { Resource, ResourceKind } from "../domain/resource.js";
 import { ResourceRepository } from "../domain/resource-repository.js";
 
@@ -24,6 +25,9 @@ export class PrismaCatalog extends ResourceRepository {
         executionMode: z
           .enum(["local", "docker"])
           .parse(environment.executionMode),
+        networkInterceptions: networkInterceptionsSchema.parse(
+          environment.networkInterceptions,
+        ),
       })),
       personas,
       skills,

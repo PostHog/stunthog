@@ -10,6 +10,7 @@ import { resolveDataDirectory } from "./infrastructure/data-directory.js";
 import { Database } from "./infrastructure/database.js";
 import { migrateDatabase } from "./infrastructure/migrations.js";
 import { serveWebAssets } from "./infrastructure/static-assets.js";
+import { HumanActions } from "./operators/application/human-actions.js";
 
 interface ServeOptions {
   port?: number;
@@ -71,6 +72,7 @@ export class ServeCommand extends CommandRunner {
         finishedAt: new Date(),
       },
     });
+    await app.get(HumanActions).cancelInactive();
     await app.listen(options.port ?? 3100, "127.0.0.1");
 
     const url = await app.getUrl();

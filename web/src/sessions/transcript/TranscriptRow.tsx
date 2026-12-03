@@ -43,6 +43,7 @@ export function TranscriptRow({
   editing = false,
   revealResult = false,
   foldPrompt = false,
+  syntheticUser = false,
   editAction,
   children,
 }: {
@@ -50,6 +51,7 @@ export function TranscriptRow({
   editing?: boolean;
   revealResult?: boolean;
   foldPrompt?: boolean;
+  syntheticUser?: boolean;
   editAction?: ReactNode;
   children?: ReactNode;
   onOverride?: (capture: ResponseCapture, selection: string) => void;
@@ -76,6 +78,11 @@ export function TranscriptRow({
       id={`trace-${entry.id}`}
     >
       <span className="transcript-sequence">{entry.sequence}</span>
+      {entry.kind === "user" && (
+        <span className="transcript-speaker">
+          {syntheticUser && !foldPrompt ? "You (synthetic operator)" : "You"}
+        </span>
+      )}
       {tool ? (
         <div className="transcript-tool">
           <div className="tool-command">

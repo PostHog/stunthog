@@ -1,6 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import chalk from "chalk";
+import { printNativeTrace } from "../native-trace.js";
 
 function oneLine(value: unknown): string {
   if (typeof value !== "string") return "";
@@ -40,6 +41,10 @@ export function printTrace(label: string, event: AgentSessionEvent): void {
       text = "Starting turn";
       break;
     case "message_end":
+      if (event.message.role === "user") {
+        printNativeTrace(label, { type: "user", message: event.message });
+        return;
+      }
       if (
         event.message.role !== "assistant" ||
         event.message.stopReason === "toolUse"

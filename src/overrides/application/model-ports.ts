@@ -1,4 +1,5 @@
 import type { ZodType } from "zod/v4";
+import type { HarnessUsage } from "../../harnesses/domain/harness.js";
 
 export abstract class DecisionModel {
   abstract decide(
@@ -17,6 +18,18 @@ export abstract class SingleCallLlm {
     signal: AbortSignal,
     schema?: ZodType,
   ): Promise<string>;
+
+  async complete(
+    model: string,
+    instructions: string,
+    input: unknown,
+    signal: AbortSignal,
+    schema?: ZodType,
+  ): Promise<{ text: string; usage?: HarnessUsage }> {
+    return {
+      text: await this.text(model, instructions, input, signal, schema),
+    };
+  }
 
   async generate<T>(
     model: string,

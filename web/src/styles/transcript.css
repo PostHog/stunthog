@@ -157,6 +157,19 @@
   padding-inline-start: 12px;
   overflow-wrap: anywhere;
 }
+.transcript-user,
+.transcript-prompt {
+  padding: 8px 12px;
+  border-color: var(--success-foreground);
+  background: var(--success);
+}
+.transcript-speaker {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--success-foreground);
+  font-size: 11px;
+  font-weight: 700;
+}
 .transcript-sequence {
   position: absolute;
   right: calc(100% + 6px);

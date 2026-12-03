@@ -13,6 +13,7 @@ import type {
 } from "../../harnesses/domain/harness.js";
 import { HarnessRegistry } from "../../harnesses/domain/harness-registry.js";
 import { redactEvent } from "../../harnesses/domain/redact-secrets.js";
+import { SyntheticOperator } from "../../operators/application/synthetic-operator.js";
 import { ModelRewriter } from "../../overrides/application/model-rewriter.js";
 import type { ResponseCapture } from "../../overrides/domain/response-override.js";
 import { hasAgentEvidence } from "../domain/agent-evidence.js";
@@ -41,6 +42,9 @@ export class SessionWorker {
     @Inject(McpAuthorization)
     private readonly mcpAuthorization?: McpAuthorization,
     @Inject(ModelRewriter) private readonly rewriter?: ModelRewriter,
+    @Optional()
+    @Inject(SyntheticOperator)
+    private readonly operator?: SyntheticOperator,
   ) {}
 
   async execute(
@@ -86,6 +90,7 @@ export class SessionWorker {
           signal,
           adapter.id,
           session.id,
+          (event) => this.sessions.event(session.id, "network", event),
         );
 
         const skills = snapshot.skills.map((_, index) =>
@@ -321,12 +326,23 @@ export class SessionWorker {
           }))
         : snapshot.mcps;
     const mcps = await Promise.all(
-      servers.map(async (server) => ({
-        ...server,
-        accessToken: server.url
-          ? await this.mcpAuthorization?.accessToken(server.url)
-          : undefined,
-      })),
+      servers.map(async (server) => {
+        const url = server.url ? new URL(server.url) : undefined;
+        if (url) url.hostname = url.hostname.replace(/\.$/, "");
+        const intercepted =
+          phase === "agent" &&
+          snapshot.environment?.networkInterceptions?.some(
+            (rule) => rule.sourceOrigin === url?.origin,
+          );
+        return {
+          ...server,
+          // Development routes must not refresh or receive the saved production login.
+          accessToken:
+            server.url && !intercepted
+              ? await this.mcpAuthorization?.accessToken(server.url)
+              : undefined,
+        };
+      }),
     );
     const secrets = [
       apiKey,
@@ -334,7 +350,15 @@ export class SessionWorker {
       ...mcps.map((server) => server.accessToken),
     ].filter((secret): secret is string => Boolean(secret));
 
+    if (phase === "agent" && snapshot.operator && !this.operator)
+      throw new Error("The synthetic operator service is unavailable.");
+
     return {
+      ...(phase === "agent" &&
+        snapshot.operator &&
+        this.operator && {
+          onAssistantTurn: this.operator.forSession(session.id, snapshot),
+        }),
       directory,
       workspace,
       skills,

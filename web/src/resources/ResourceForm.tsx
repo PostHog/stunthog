@@ -16,6 +16,7 @@ import {
   Textarea,
 } from "@posthog/quill";
 import { type FormEvent, useState } from "react";
+import type { NetworkInterceptionRule } from "../../../src/catalog/domain/network-interception.js";
 import { api } from "../api.js";
 import { Choice } from "../Choice.js";
 import { CardHeading, Field, Notice } from "../components.js";
@@ -24,6 +25,7 @@ import type { Resource } from "../types.js";
 import { ArgumentFields } from "./ArgumentFields.js";
 import { DefaultDockerfile } from "./DefaultDockerfile.js";
 import { InlineDockerfile } from "./InlineDockerfile.js";
+import { NetworkInterceptionFields } from "./NetworkInterceptionFields.js";
 import { PathInput } from "./PathInput.js";
 import { ResourceIcon, type ResourceIconName } from "./ResourceIcon.js";
 import { type ResourceKind, resourceInfo } from "./resource-info.js";
@@ -115,6 +117,14 @@ export function ResourceForm({
   const [executionMode, setExecutionMode] = useState<"local" | "docker">(
     initial?.executionMode ?? "local",
   );
+  const [networkInterceptions, setNetworkInterceptions] = useState<
+    (NetworkInterceptionRule & { id: string })[]
+  >(() =>
+    (initial?.networkInterceptions ?? []).map((rule) => ({
+      ...rule,
+      id: crypto.randomUUID(),
+    })),
+  );
   const [content, setContent] = useState(
     initial?.content ?? inlineSkillTemplate,
   );
@@ -136,6 +146,15 @@ export function ResourceForm({
 
   async function save(event: FormEvent) {
     event.preventDefault();
+
+    if (
+      kind === "environments" &&
+      executionMode !== "docker" &&
+      networkInterceptions.length
+    ) {
+      setError("Select Docker or remove the URL interception rules.");
+      return;
+    }
 
     if (
       kind === "environments" &&
@@ -164,6 +183,12 @@ export function ResourceForm({
               repositoryUrl:
                 environmentSource === "repository" ? repositoryUrl : null,
               executionMode,
+              networkInterceptions: networkInterceptions.map(
+                ({ sourceOrigin, targetOrigin }) => ({
+                  sourceOrigin,
+                  targetOrigin,
+                }),
+              ),
               dockerfilePath:
                 executionMode === "docker" && dockerfileSource === "file"
                   ? dockerfilePath
@@ -241,14 +266,16 @@ export function ResourceForm({
       </Field>
       {kind !== "skills" && kind !== "environments" && (
         <Field
-          label={kind === "personas" ? "Persona instructions" : "Description"}
+          label={
+            kind === "personas" ? "Personality and context" : "Description"
+          }
         >
           <Textarea
             required={kind === "personas"}
             rows={4}
             placeholder={
               kind === "personas"
-                ? "Review changes as a backend engineer."
+                ? "A backend engineer who prefers small changes and explains requirements briefly."
                 : "Access GitHub issues and pull requests."
             }
             value={description}
@@ -402,6 +429,18 @@ export function ResourceForm({
                 </Field>
               </TabsContent>
             </Tabs>
+          </section>
+          <section>
+            <EnvironmentSectionHeading
+              icon="runtime"
+              title="URL interception"
+              description="Route HTTP and HTTPS requests to a development server while preserving the original URLs."
+            />
+            <NetworkInterceptionFields
+              value={networkInterceptions}
+              onChange={setNetworkInterceptions}
+              docker={executionMode === "docker"}
+            />
           </section>
         </div>
       )}

@@ -150,7 +150,7 @@ export function ResourceSelection({
   target = "agent",
   unavailable,
 }: {
-  kind: ResourceKind;
+  kind: Exclude<ResourceKind, "personas">;
   resources: Resource[];
   value: EvalDraft;
   onChange: (value: EvalDraft) => void;
@@ -245,21 +245,14 @@ export function ResourceSelection({
       ) : (
         <Choice
           aria-labelledby={id}
-          value={
-            (kind === "environments" ? value.environmentId : value.personaId) ??
-            ""
-          }
+          value={value.environmentId ?? ""}
           onValueChange={(next) =>
-            onChange({
-              ...value,
-              [kind === "environments" ? "environmentId" : "personaId"]:
-                next || null,
-            })
+            onChange({ ...value, environmentId: next || null })
           }
           options={[
             {
               value: "",
-              label: kind === "environments" ? "Empty workspace" : "No persona",
+              label: "Empty workspace",
             },
             ...resources.map((resource) => ({
               value: resource.id,

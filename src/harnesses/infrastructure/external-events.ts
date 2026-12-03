@@ -65,7 +65,9 @@ export function summarizeEvents(events: unknown[]) {
           cache.read,
       );
       const cacheWrite = number(
-        tokens.cache_creation_input_tokens ?? cache.write,
+        tokens.cache_creation_input_tokens ??
+          tokens.cache_write_input_tokens ??
+          cache.write,
       );
       const cost =
         typeof event.total_cost_usd === "number"
@@ -91,4 +93,25 @@ export function summarizeEvents(events: unknown[]) {
   }
 
   return { text, error, usage };
+}
+
+// OpenCode v2 emits message parts without step events. Each message identifies one model turn.
+export function nativeTurnCounter() {
+  const seen = new Set<string>();
+  return (raw: unknown): boolean => {
+    const event = object(raw);
+    if (event.type === "turn.started") return true;
+    const assistant = event.type === "assistant";
+    const openCode = ["step_start", "text", "reasoning", "tool_use"].includes(
+      String(event.type),
+    );
+    if (!assistant && !openCode) return false;
+    const id = assistant
+      ? object(event.message).id
+      : object(event.part).messageID;
+    if (typeof id !== "string") return assistant || event.type === "step_start";
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  };
 }

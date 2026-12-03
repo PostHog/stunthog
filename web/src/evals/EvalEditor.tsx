@@ -18,6 +18,7 @@ import type {
 import { EditorSectionNav, focusEditorSection } from "./EditorSectionNav.js";
 import { EvalCriteria } from "./EvalCriteria.js";
 import { EvalModels } from "./EvalModels.js";
+import { EvalOperator } from "./EvalOperator.js";
 import { EvalResources } from "./EvalResources.js";
 import { EvaluationMode, ExperimentArms } from "./ExperimentArms.js";
 import type { PendingSessionFile } from "./LoadSessionDialog.js";
@@ -72,6 +73,7 @@ function Editor({
         criteria: [],
         environmentId: null,
         personaId: null,
+        operatorAllowHumanActions: false,
         skillIds: [],
         mcpIds: [],
         judgeSkillIds: [],
@@ -263,6 +265,12 @@ function Editor({
                   setValue({ ...value, files }),
               },
             })}
+          />
+          <EvalOperator
+            value={value}
+            onChange={setValue}
+            resources={resources}
+            refreshResources={refreshResources}
           />
           <EvalResources
             value={value}

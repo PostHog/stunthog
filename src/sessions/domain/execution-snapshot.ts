@@ -1,3 +1,4 @@
+import type { NetworkInterceptionRule } from "../../catalog/domain/network-interception.js";
 import type { EvaluationData } from "../../evaluations/domain/evaluation.js";
 
 import type { ModelSettingsData } from "../../evaluations/domain/model-settings.js";
@@ -34,8 +35,14 @@ export interface ExecutionSnapshot {
     executionMode: "local" | "docker";
     dockerfilePath: string | null;
     dockerfileContent: string | null;
+    networkInterceptions?: NetworkInterceptionRule[];
   } | null;
   persona: { title: string; description: string } | null;
+  operator?: {
+    persona: { title: string; description: string };
+    model: string;
+    allowHumanActions?: boolean;
+  } | null;
   skills: { title: string; content: string }[];
   mcps: {
     id?: string;

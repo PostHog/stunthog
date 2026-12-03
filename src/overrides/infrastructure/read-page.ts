@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { HarnessRuntime } from "../../harnesses/domain/execution.js";
 import type {
   ResponseCapture,
   ResponseRule,
@@ -8,6 +9,7 @@ import { deliverResponse } from "./deliver.js";
 export async function readPage(
   url: string,
   signal?: AbortSignal,
+  request: NonNullable<HarnessRuntime["fetch"]> = fetch,
 ): Promise<{ url: string; body: string; truncated: boolean }> {
   const target = z
     .string()
@@ -15,7 +17,7 @@ export async function readPage(
     .refine((value) => /^https?:\/\//i.test(value), "Use an HTTP or HTTPS URL.")
     .parse(url);
   const signals = [AbortSignal.timeout(30_000), ...(signal ? [signal] : [])];
-  const response = await fetch(target, { signal: AbortSignal.any(signals) });
+  const response = await request(target, { signal: AbortSignal.any(signals) });
 
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.url || target}`);
@@ -59,8 +61,9 @@ export async function fetchPage(
   record?: (capture: ResponseCapture) => Promise<void>,
   route = "web_fetch",
   rewrite?: Rewrite,
+  request?: HarnessRuntime["fetch"],
 ) {
-  const page = await readPage(url, signal);
+  const page = await readPage(url, signal, request);
   const body = await deliverResponse(
     rules,
     { target: { kind: "web", url }, args: { url } },

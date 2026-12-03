@@ -18,9 +18,14 @@ export function EvalConfiguration({
     ? snapshot.environment?.title
     : data?.environments.find((item) => item.id === definition.environmentId)
         ?.title;
-  const persona = snapshot
-    ? snapshot.persona?.title
+  const historicalPersona = snapshot?.persona?.title;
+  const operatorPersona = snapshot
+    ? snapshot.operator?.persona.title
     : data?.personas.find((item) => item.id === definition.personaId)?.title;
+  const operatorModel = snapshot
+    ? snapshot.operator?.model
+    : definition.operatorModel;
+  const hasOperator = snapshot ? !!snapshot.operator : !!definition.personaId;
   const skills =
     snapshot?.skills ??
     data?.skills.filter((item) => definition.skillIds.includes(item.id));
@@ -65,10 +70,40 @@ export function EvalConfiguration({
               {environment ??
                 (definition.environmentId ? "Unavailable" : "Empty workspace")}
             </dd>
-            <dt>Persona</dt>
-            <dd>
-              {persona ?? (definition.personaId ? "Unavailable" : "None")}
-            </dd>
+            {historicalPersona && (
+              <>
+                <dt>Agent persona</dt>
+                <dd>{historicalPersona}</dd>
+              </>
+            )}
+            {hasOperator && (
+              <>
+                <dt>Synthetic operator</dt>
+                <dd>
+                  {operatorPersona ?? "Unavailable persona"}
+                  <small>
+                    {operatorModel ? (
+                      <ModelReference
+                        harness="openrouter"
+                        model={operatorModel}
+                      />
+                    ) : (
+                      "Choose an operator model before running a new session."
+                    )}
+                  </small>
+                  <small>
+                    Human actions{" "}
+                    {(
+                      snapshot
+                        ? snapshot.operator?.allowHumanActions
+                        : definition.operatorAllowHumanActions
+                    )
+                      ? "allowed"
+                      : "disabled"}
+                  </small>
+                </dd>
+              </>
+            )}
             <dt>Skills</dt>
             <dd>
               {skills?.map((item) => item.title).join(", ") ||

@@ -34,6 +34,7 @@ export function webTool(
             request?.onToolResponse,
             undefined,
             request?.rewrite,
+            request?.runtime?.fetch?.bind(request.runtime),
           ),
         },
       ],

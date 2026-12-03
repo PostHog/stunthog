@@ -62,7 +62,6 @@ function Editor({
 // Skills and MCP servers have an agent button first and a judge button second.
 for (const [kind, field, button] of [
   ["environment", "environmentId", 0],
-  ["persona", "personaId", 0],
   ["skill", "skillIds", 0],
   ["MCP server", "mcpIds", 0],
   ["skill", "judgeSkillIds", 1],
@@ -93,12 +92,9 @@ for (const [kind, field, button] of [
         target: { value: "Test instructions" },
       });
     else if (kind !== "environment")
-      fireEvent.change(
-        screen.getByLabelText(
-          kind === "persona" ? "Persona instructions" : "Description",
-        ),
-        { target: { value: "Test instructions" } },
-      );
+      fireEvent.change(screen.getByLabelText("Description"), {
+        target: { value: "Test instructions" },
+      });
 
     if (kind === "MCP server")
       fireEvent.change(screen.getByLabelText("MCP command"), {

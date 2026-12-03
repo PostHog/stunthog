@@ -18,6 +18,7 @@ import {
   Evaluation,
   experimentArmsSchema,
   mcpToolName,
+  operatorModelSchema,
 } from "../domain/evaluation.js";
 import { EvaluationRepository } from "../domain/evaluation-repository.js";
 import { ModelSettings } from "../domain/model-settings.js";
@@ -32,6 +33,8 @@ const inputSchema = z
     ),
     environmentId: z.string().uuid().nullable().default(null),
     personaId: z.string().uuid().nullable().default(null),
+    operatorModel: operatorModelSchema.nullable().optional(),
+    operatorAllowHumanActions: z.boolean().optional(),
     experimentArms: experimentArmsSchema.optional(),
     responseOverrides: rulesSchema.optional(),
     skillIds: z.array(z.string().uuid()).default([]),
@@ -92,6 +95,8 @@ export class EvaluationsService {
       prompt: value.prompt,
       environmentId: value.environmentId,
       personaId: value.personaId,
+      operatorModel: value.operatorModel,
+      operatorAllowHumanActions: value.operatorAllowHumanActions,
       skillIds: [...new Set(value.skillIds)],
       mcpIds: [...new Set(value.mcpIds)],
       judgeSkillIds: [...new Set(value.judgeSkillIds)],
@@ -107,6 +112,10 @@ export class EvaluationsService {
       })),
       judge: { ...ModelSettings.create(value.judge).value },
     };
+    if (!id && Boolean(data.personaId) !== Boolean(data.operatorModel))
+      throw new BadRequestException(
+        "Choose both a persona and an operator model.",
+      );
     const entity = id ? await this.get(id) : Evaluation.create(data);
 
     if (id) {
@@ -118,6 +127,21 @@ export class EvaluationsService {
       const previous = entity.snapshot();
       data.experimentArms ??= previous.experimentArms;
       data.responseOverrides ??= previous.responseOverrides;
+      if (data.operatorModel === undefined)
+        data.operatorModel = previous.operatorModel;
+      if (data.operatorAllowHumanActions === undefined)
+        data.operatorAllowHumanActions =
+          data.personaId && data.operatorModel
+            ? (previous.operatorAllowHumanActions ?? false)
+            : false;
+      if (
+        (value.operatorModel !== undefined ||
+          data.personaId !== previous.personaId) &&
+        Boolean(data.personaId) !== Boolean(data.operatorModel)
+      )
+        throw new BadRequestException(
+          "Choose both a persona and an operator model.",
+        );
       entity.revise(data);
     }
 

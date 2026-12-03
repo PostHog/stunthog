@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { networkInterceptionsSchema } from "./network-interception.js";
 
 const common = {
   id: z.string().uuid(),
@@ -17,6 +18,7 @@ export const resourceSchema = z
         executionMode: z.enum(["local", "docker"]).default("local"),
         dockerfilePath: z.string().trim().min(1).nullable().default(null),
         dockerfileContent: z.string().trim().min(1).nullable().default(null),
+        networkInterceptions: networkInterceptionsSchema,
       })
       .strict(),
     z
@@ -61,6 +63,17 @@ export const resourceSchema = z
       .strict(),
   ])
   .superRefine((resource, context) => {
+    if (
+      resource.kind === "environment" &&
+      resource.executionMode !== "docker" &&
+      resource.networkInterceptions.length
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["networkInterceptions"],
+        message: "Use Docker execution to intercept network requests.",
+      });
+
     if (
       resource.kind === "mcp" &&
       (Boolean(resource.url) === Boolean(resource.command) ||

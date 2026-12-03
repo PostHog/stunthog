@@ -5,6 +5,7 @@ import {
   type Provider,
   providers,
 } from "../../credentials/provider.js";
+import type { HarnessUsage } from "../../harnesses/domain/harness.js";
 import { DecisionModel, SingleCallLlm } from "../application/model-ports.js";
 
 async function post(
@@ -99,6 +100,17 @@ export class OpenRouterLlm extends SingleCallLlm {
     signal: AbortSignal,
     schema?: z.ZodType,
   ): Promise<string> {
+    return (await this.complete(model, instructions, input, signal, schema))
+      .text;
+  }
+
+  override async complete(
+    model: string,
+    instructions: string,
+    input: unknown,
+    signal: AbortSignal,
+    schema?: z.ZodType,
+  ): Promise<{ text: string; usage?: HarnessUsage }> {
     const data = await post(
       this.keys,
       "openrouter",
@@ -136,8 +148,43 @@ export class OpenRouterLlm extends SingleCallLlm {
           .nonempty(),
       })
       .safeParse(data);
-    if (completion.success && completion.data.choices[0])
-      return completion.data.choices[0].message.content;
+    if (completion.success && completion.data.choices[0]) {
+      const usage = openRouterUsage(data);
+      return {
+        text: completion.data.choices[0].message.content,
+        ...(usage && { usage }),
+      };
+    }
     throw new Error("The language model returned an invalid result.");
   }
+}
+
+function openRouterUsage(data: unknown): HarnessUsage | undefined {
+  const count = z.number().int().nonnegative();
+  const parsed = z
+    .object({
+      usage: z.object({
+        prompt_tokens: count,
+        completion_tokens: count,
+        total_tokens: count,
+        cost: z.number().nonnegative().nullish(),
+        prompt_tokens_details: z
+          .object({
+            cached_tokens: count.optional(),
+            cache_write_tokens: count.optional(),
+          })
+          .optional(),
+      }),
+    })
+    .safeParse(data);
+  if (!parsed.success) return undefined;
+  const usage = parsed.data.usage;
+  return {
+    input: usage.prompt_tokens,
+    output: usage.completion_tokens,
+    total: usage.total_tokens,
+    cacheRead: usage.prompt_tokens_details?.cached_tokens ?? 0,
+    cacheWrite: usage.prompt_tokens_details?.cache_write_tokens ?? 0,
+    costUsd: usage.cost ?? null,
+  };
 }
