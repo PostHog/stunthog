@@ -113,19 +113,22 @@ for (const harness of ["codex", "claude", "opencode"] as const) {
         if (harness === "codex") {
           assert.equal(resumed.args[1], "resume");
           assert.ok(!first.args.includes("--ephemeral"));
-          assert.equal(first.env.CODEX_HOME, `/container${root}/codex-state`);
+          assert.equal(
+            first.env.CODEX_HOME,
+            `/container${join(root, "codex-state")}`,
+          );
           assert.equal(resumed.env.CODEX_HOME, first.env.CODEX_HOME);
         } else if (harness === "claude") {
           assert.ok(resumed.args.includes("--resume"));
           assert.equal(
             first.env.CLAUDE_CONFIG_DIR,
-            `/container${root}/claude-state`,
+            `/container${join(root, "claude-state")}`,
           );
         } else {
           assert.ok(resumed.args.includes("--session"));
           assert.equal(
             first.env.XDG_DATA_HOME,
-            `/container${root}/opencode-state`,
+            `/container${join(root, "opencode-state")}`,
           );
         }
         assert.equal(
