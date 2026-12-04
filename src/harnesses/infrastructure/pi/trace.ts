@@ -70,6 +70,6 @@ export function printTrace(label: string, event: AgentSessionEvent): void {
   for (const line of stripVTControlCharacters(text).split("\n")) {
     const prefix = chalk.cyan(`[${label}]`);
 
-    process.stdout.write(`${prefix} ${line}\n`);
+    process.stderr.write(`${prefix} ${line}\n`);
   }
 }

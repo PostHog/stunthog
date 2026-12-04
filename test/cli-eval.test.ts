@@ -186,7 +186,25 @@ test(
         return app;
       };
       const reportPath = join(root, "evaluation.results.json");
-      assert.equal(await runEvalFile(filename, undefined, bootstrap), 0);
+      let stdout = "";
+      const write = process.stdout.write;
+      process.stdout.write = ((chunk: string) => {
+        stdout += chunk;
+        return true;
+      }) as typeof write;
+      try {
+        assert.equal(await runEvalFile(filename, undefined, bootstrap), 0);
+        await assert.rejects(readFile(reportPath), { code: "ENOENT" });
+        const printed = JSON.parse(stdout);
+        assert.equal(printed.acceptance, 1);
+        assert.equal(printed.sessions.length, 4);
+
+        stdout = "";
+        assert.equal(await runEvalFile(filename, reportPath, bootstrap), 0);
+        assert.equal(stdout, "");
+      } finally {
+        process.stdout.write = write;
+      }
       const saved = JSON.parse(await readFile(reportPath, "utf8"));
       assert.equal(saved.acceptance, 1);
       assert.equal(saved.sessions.length, 4);
@@ -203,7 +221,7 @@ test(
         saved.sessions[0].criteria[0].feedback,
         "Checked the fixture.",
       );
-      assert.equal(await runEvalFile(filename, undefined, bootstrap), 2);
+      assert.equal(await runEvalFile(filename, reportPath, bootstrap), 2);
       assert.deepEqual(JSON.parse(await readFile(reportPath, "utf8")), saved);
       mode = "fail";
       assert.equal(
@@ -221,7 +239,7 @@ test(
         ),
       );
       assert.equal(cancelled.sessions[0].criteria[0].passed, null);
-      assert.equal(agentCalls, 9);
+      assert.equal(agentCalls, 13);
       assert.equal(await readFile(uiDatabase, "utf8"), "existing UI data");
       assert.equal(process.env.STUNTHOG_DATA_DIR, ui);
       await assert.rejects(readFile(resolveDatabasePath(temporary)), {

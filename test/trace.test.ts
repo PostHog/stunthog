@@ -6,13 +6,13 @@ import { printTrace } from "../src/harnesses/infrastructure/pi/trace.js";
 test("console traces show one-line tool details and omit results", () => {
   let output = "";
 
-  const write = process.stdout.write;
+  const write = process.stderr.write;
 
-  process.stdout.write = ((value: string) => {
+  process.stderr.write = ((value: string) => {
     output += value;
 
     return true;
-  }) as typeof process.stdout.write;
+  }) as typeof process.stderr.write;
 
   try {
     printTrace("agent-001", {
@@ -31,7 +31,7 @@ test("console traces show one-line tool details and omit results", () => {
       durationMs: 1100,
     } as AgentSessionEvent);
   } finally {
-    process.stdout.write = write;
+    process.stderr.write = write;
   }
 
   assert.match(output, /… bash npm run build cat private-file/);
@@ -46,11 +46,11 @@ test("Pi and native console logs show complete user replies with the session lab
     "../src/harnesses/infrastructure/native-trace.js"
   );
   let output = "";
-  const write = process.stdout.write;
-  process.stdout.write = ((value: string) => {
+  const write = process.stderr.write;
+  process.stderr.write = ((value: string) => {
     output += value;
     return true;
-  }) as typeof process.stdout.write;
+  }) as typeof process.stderr.write;
   const reply = `Use orange.\n${"Keep the existing layout. ".repeat(8)}`;
   try {
     printNativeTrace("native model 1/10", {
@@ -72,7 +72,7 @@ test("Pi and native console logs show complete user replies with the session lab
       },
     });
   } finally {
-    process.stdout.write = write;
+    process.stderr.write = write;
   }
   for (const label of ["native model 1/10", "pi model 1/10"])
     for (const line of reply.split("\n"))
@@ -103,18 +103,18 @@ test("Pi redacts credentials before printing user replies", async () => {
     } as import("../src/harnesses/domain/execution.js").HarnessRequest,
   );
   let output = "";
-  const write = process.stdout.write;
-  process.stdout.write = ((value: string) => {
+  const write = process.stderr.write;
+  process.stderr.write = ((value: string) => {
     output += value;
     return true;
-  }) as typeof process.stdout.write;
+  }) as typeof process.stderr.write;
   try {
     listener({
       type: "message_end",
       message: { role: "user", content: "Use private-api-key.", timestamp: 0 },
     } as AgentSessionEvent);
   } finally {
-    process.stdout.write = write;
+    process.stderr.write = write;
     monitor.dispose();
   }
   assert.match(output, /You > Use/);

@@ -53,5 +53,5 @@ export function printNativeTrace(label: string, event: unknown): void {
 
   if (text)
     for (const line of text.split("\n"))
-      process.stdout.write(`${chalk.cyan(`[${label}]`)} ${line}\n`);
+      process.stderr.write(`${chalk.cyan(`[${label}]`)} ${line}\n`);
 }

@@ -104,10 +104,11 @@ Run `stunthog eval <file.yaml>` for a standalone evaluation. Use `stunthog ui` f
 Set the provider API keys in your environment. For Pi, set `OPENROUTER_API_KEY`. Run the [sample evaluation](examples/evaluation.yaml) from the repository root:
 
 ```sh
+stunthog eval examples/evaluation.yaml
 stunthog eval examples/evaluation.yaml --output results.json
 ```
 
-StuntHog prints progress and writes a JSON report. The default is `<yaml-stem>.results.json` beside the YAML file. A relative `--output` path starts at the working directory. StuntHog refuses to overwrite a report. Reports contain verdicts, criterion feedback, session duration, and any reported usage and cost. The run leaves the web app database untouched.
+StuntHog prints the JSON report to stdout by default. Use `--output` to write the report to a file. A relative file path starts at the working directory. Progress and summaries go to stderr. StuntHog refuses to overwrite a report. Reports contain verdicts, criterion feedback, session duration, and any reported usage and cost. The run leaves the web app database untouched.
 
 | YAML field | Values |
 | --- | --- |

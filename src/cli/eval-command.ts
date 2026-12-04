@@ -1,6 +1,6 @@
 import { link, lstat, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, parse, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { Injectable } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { Command, CommandRunner, Option } from "nest-commander";
@@ -98,22 +98,21 @@ export async function runEvalFile(
   try {
     const { evaluation, resources, concurrency } = await loadEvalFile(filename);
     const data = evaluation.snapshot();
-    const source = parse(resolve(filename));
-    const destination =
-      output === undefined
-        ? join(source.dir, `${source.name}.results.json`)
-        : resolve(output);
-    const exists = await lstat(destination).then(
-      () => true,
-      (error: NodeJS.ErrnoException) => {
-        if (error.code !== "ENOENT") throw error;
-        return false;
-      },
-    );
-    if (exists) throw new Error(`The report already exists at ${destination}.`);
-    reportDirectory = await mkdtemp(
-      join(dirname(destination), ".stunthog-report-"),
-    );
+    const destination = output === undefined ? undefined : resolve(output);
+    if (destination !== undefined) {
+      const exists = await lstat(destination).then(
+        () => true,
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+          return false;
+        },
+      );
+      if (exists)
+        throw new Error(`The report already exists at ${destination}.`);
+      reportDirectory = await mkdtemp(
+        join(dirname(destination), ".stunthog-report-"),
+      );
+    }
     const excludedDirectory = resolveDataDirectory();
     directory = await mkdtemp(join(tmpdir(), "stunthog-eval-"));
     await migrateDatabase(directory);
@@ -151,12 +150,16 @@ export async function runEvalFile(
         failure instanceof Error ? failure.message : String(failure),
       );
 
-    const staged = join(reportDirectory, "report.json");
-    await writeFile(staged, `${JSON.stringify(result, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    // Publish the complete report without replacing a file created during the run.
-    await link(staged, destination);
+    const json = `${JSON.stringify(result, null, 2)}\n`;
+    if (destination !== undefined && reportDirectory !== undefined) {
+      const staged = join(reportDirectory, "report.json");
+      await writeFile(staged, json, { mode: 0o600 });
+      // Publish the complete report without replacing a file created during the run.
+      await link(staged, destination);
+      console.error(`Report saved to ${destination}.`);
+    } else {
+      process.stdout.write(json);
+    }
     for (const session of result.sessions) {
       const outcome =
         session.status === "completed"
@@ -164,12 +167,12 @@ export async function runEvalFile(
             ? "passed"
             : "criteria failed"
           : session.status;
-      console.log(
+      console.error(
         `${session.harness} / ${session.model}${session.arm ? ` / ${session.arm.name}` : ""} ${outcome}`,
       );
     }
-    console.log(
-      `${result.passed} of ${result.sessions.length} sessions passed. Report saved to ${destination}.`,
+    console.error(
+      `${result.passed} of ${result.sessions.length} sessions passed.`,
     );
     if (controller.signal.aborted) return 130;
     return !failure && result.acceptance === 1 ? 0 : 1;
@@ -218,7 +221,7 @@ export class EvalCommand extends CommandRunner {
 
   @Option({
     flags: "-o, --output <file.json>",
-    description: "Path for the JSON report",
+    description: "Write the JSON report to a file instead of stdout",
   })
   output(value: string) {
     return value;

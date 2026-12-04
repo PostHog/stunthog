@@ -95,9 +95,10 @@ jobs:
           judge: {model: stunthog-unknown-model}
           YAML
           status=0
-          "$executable" eval "$RUNNER_TEMP/eval-smoke.yaml" 2>"$RUNNER_TEMP/eval-smoke.log" || status=$?
+          "$executable" eval "$RUNNER_TEMP/eval-smoke.yaml" >"$RUNNER_TEMP/eval-smoke.stdout" 2>"$RUNNER_TEMP/eval-smoke.log" || status=$?
           test "$status" -eq 2
           grep -F 'Choose a supported pi model' "$RUNNER_TEMP/eval-smoke.log"
+          test ! -s "$RUNNER_TEMP/eval-smoke.stdout"
           test ! -e "$RUNNER_TEMP/eval-smoke.results.json"
       - name: Package executable
         if: runner.os != 'Windows'
