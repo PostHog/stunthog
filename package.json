@@ -1,6 +1,6 @@
 {
   "name": "stunthog",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",
@@ -12,9 +12,9 @@
   },
   "scripts": {
     "dev": "bun scripts/dev.ts",
-    "dev:server": "bun --watch src/cli.ts serve --no-open",
+    "dev:server": "bun --watch src/cli.ts ui --no-open",
     "dev:web": "bunx vite --config web/vite.config.ts",
-    "start": "bun dist/cli.js serve",
+    "start": "bun dist/cli.js ui",
     "build": "bun scripts/build.ts",
     "compile": "bun run build && bun scripts/compile.ts",
     "compile:binary": "bun scripts/compile.ts",
@@ -58,6 +58,7 @@
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "typebox": "1.3.27",
+    "yaml": "2.9.0",
     "zod": "3.25.76"
   },
   "devDependencies": {

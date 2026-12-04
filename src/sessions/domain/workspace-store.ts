@@ -5,6 +5,7 @@ export abstract class WorkspaceStore {
   abstract prepare(
     sessionIds: string[],
     snapshot: ExecutionSnapshot,
+    options?: { signal: AbortSignal; exclude: string[] },
   ): Promise<void>;
   abstract capture(
     sessionId: string,

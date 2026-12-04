@@ -35,6 +35,7 @@ export class ArtifactStore extends WorkspaceStore {
   async prepare(
     sessionIds: string[],
     snapshot: ExecutionSnapshot,
+    options?: { signal: AbortSignal; exclude: string[] },
   ): Promise<void> {
     const root = await mkdtemp(join(tmpdir(), "stunthog-input-"));
 
@@ -42,7 +43,8 @@ export class ArtifactStore extends WorkspaceStore {
       await prepareWorkspaceSource(
         snapshot.environment,
         join(root, "workspace"),
-        [resolveDataDirectory()],
+        [resolveDataDirectory(), ...(options?.exclude ?? [])],
+        options?.signal,
       );
 
       for (const [index, skill] of snapshot.skills.entries()) {
@@ -54,7 +56,10 @@ export class ArtifactStore extends WorkspaceStore {
           skillDocument(skill.title, skill.content),
         );
       }
-      for (const id of sessionIds) await this.capture(id, root, "input");
+      for (const id of sessionIds) {
+        options?.signal.throwIfAborted();
+        await this.capture(id, root, "input");
+      }
     } finally {
       await rm(root, { recursive: true, force: true });
     }

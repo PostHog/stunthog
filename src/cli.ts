@@ -6,10 +6,13 @@ import { loadEnvironment } from "./infrastructure/environment.js";
 
 loadEnvironment();
 
-// Nest Commander builds the CLI context, then the serve command starts the web application.
 try {
   await CommandFactory.runWithoutClosing(CliModule, {
     logger: ["error"],
+    serviceErrorHandler: (error) => {
+      throw error;
+    },
+
     cliName: "stunthog",
   });
 } catch (error) {

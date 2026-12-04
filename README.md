@@ -14,7 +14,7 @@ Install the CLI with Node.js 22 or later.
 
 ```sh
 npm install -g stunthog
-stunthog
+stunthog ui
 ```
 
 The npm install script downloads the matching executable archive from GitHub Releases and checks its SHA-256 before extracting it with the system's `tar` command. Install with internet access and npm lifecycle scripts enabled. The executable includes Bun and runs offline after installation. npm's global executable directory must be on your `PATH`.
@@ -37,10 +37,10 @@ Download the archive for your computer from the [latest release](https://github.
 
 Extract the archive and run the `stunthog-*` executable. It includes Bun, the server, database migrations, and the web app. You do not need to install a JavaScript runtime. The release also includes a SHA-256 checksum for each archive.
 
-The CLI starts the application at http://127.0.0.1:3100 and opens it. Use the same executable to view previous sessions. Press Ctrl+C to stop.
+The `ui` command starts the application at http://127.0.0.1:3100 and opens it. Use the same executable to view previous sessions. Press Ctrl+C to stop.
 
 ```sh
-./stunthog-darwin-arm64 --port 3200 --no-open
+./stunthog-darwin-arm64 ui --port 3200 --no-open
 ./stunthog-darwin-arm64 --help
 ```
 
@@ -96,6 +96,36 @@ The included `examples/Dockerfile.posthog-cli` installs a pinned PostHog CLI. Se
 The eval page compares acceptance by model and criterion. Select a previous batch to view its saved configuration. Editing an eval creates a new revision. Previous sessions keep their original settings.
 
 The **Sessions** page lists executions. Open a session to view its prompt, persona, harness, model, usage, duration, logs, input files, output files, runtime files, and judge feedback. Active pages refresh automatically. You can cancel an active or queued session.
+
+## Run an evaluation from YAML
+
+Run `stunthog eval <file.yaml>` for a standalone evaluation. Use `stunthog ui` for the web app. Bare `stunthog` and `stunthog serve` also open the web app.
+
+Set the provider API keys in your environment. For Pi, set `OPENROUTER_API_KEY`. Run the [sample evaluation](examples/evaluation.yaml) from the repository root:
+
+```sh
+stunthog eval examples/evaluation.yaml --output results.json
+```
+
+StuntHog prints progress and writes a JSON report. The default is `<yaml-stem>.results.json` beside the YAML file. A relative `--output` path starts at the working directory. StuntHog refuses to overwrite a report. Reports contain verdicts, criterion feedback, session duration, and any reported usage and cost. The run leaves the web app database untouched.
+
+| YAML field | Values |
+| --- | --- |
+| `version` | Required. Use `1`. |
+| `title`, `prompt`, `criteria` | Required. Use text for the title and prompt. List each criterion as text. |
+| `models`, `judge` | Required. Each model needs a `model` ID. Set `harness` to `pi`, `claude`, `codex`, or `opencode`. Optional settings are `effort`, `count`, `timeoutSeconds`, and `maxTurns`. Defaults are Pi, off, 1, 600 seconds, and 50 turns. The judge count is 1. |
+| `environment` | Use `workspacePath`, `repositoryUrl`, or neither for an empty workspace. Set `executionMode` to `local` or `docker`. Docker accepts `dockerfilePath` or `dockerfileContent` and `networkInterceptions` entries with `sourceOrigin` and `targetOrigin`. |
+| `skills`, `agentSkills`, `judge.skills` | Define skills by name with `title` and either `filePath` or `content`. Select skills by name for each role. |
+| `mcpServers`, `agentMcps`, `judge.mcps` | Define servers by name with `title` and either `url` or `command` with optional `arguments`. Agents select server names. Each judge entry uses `server` and `allowedTools`. Use a Pi or Claude Code judge for MCP. |
+| `operator` | Set `model` to an OpenRouter model ID. Set `persona.title` and `persona.description`. Human actions are unavailable in CLI runs. |
+| `responseOverrides`, `experimentArms` | Use one top-level rule list or at least two named arms with optional rule lists. |
+| `sessionConcurrency` | Maximum simultaneous sessions, from 1 to 32. The default is 2. |
+
+Workspace, Dockerfile, and skill paths start at the YAML file's directory. An MCP executable path that starts with `./` or `../` also starts there. Pass MCP arguments as separate values. Configure credentials in the MCP command's environment or through the server's own authentication setup.
+
+For response overrides, use `target.kind` of `web`, `shell`, or `mcp`. Web targets accept `url`. Shell targets use `match` (`command` or `batch`) and `command`. MCP targets use a YAML `server` name and optional `tool`. Rules accept `mode` (`text` or `regex`), `find`, `replacement`, `inputContains`, `outputContains`, and an MCP JSON `path`. Use `decision.prompt` for a model condition and `llmEdit.prompt` with `llmEdit.model` for a model edit.
+
+Exit codes are `0` for all sessions passing, `1` for failed criteria or execution, `2` for invalid input or preflight failure, and `130` for interruption. Ctrl+C cancels the run and saves partial results after sessions start.
 
 ## Synthetic operators and human actions
 

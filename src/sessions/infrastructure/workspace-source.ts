@@ -10,35 +10,45 @@ export async function prepareWorkspaceSource(
   environment: Environment,
   target: string,
   omit: string[],
+  signal?: AbortSignal,
 ): Promise<void> {
+  signal?.throwIfAborted();
   if (environment?.workspacePath) {
     await snapshot(resolve(environment.workspacePath), target, omit);
     return;
   }
 
   if (environment?.repositoryUrl) {
-    await cloneRepository(environment.repositoryUrl, target);
+    await cloneRepository(environment.repositoryUrl, target, signal);
     return;
   }
 
   await mkdir(target, { recursive: true });
 }
 
-async function cloneRepository(repository: string, target: string) {
+async function cloneRepository(
+  repository: string,
+  target: string,
+  signal?: AbortSignal,
+) {
   await new Promise<void>((resolveClone, reject) => {
     const child = spawn(
       "git",
       ["clone", "--depth", "1", "--no-tags", "--", repository, target],
-      { stdio: ["ignore", "ignore", "pipe"] },
+      { stdio: ["ignore", "ignore", "pipe"], signal },
     );
     let stderr = "";
 
     child.stderr.on("data", (chunk: Buffer) => {
       stderr = (stderr + chunk.toString()).slice(-8000);
     });
-    child.once("error", reject);
+    let failure: Error | undefined;
+    child.once("error", (error) => {
+      failure = error;
+    });
     child.once("close", (code) => {
-      if (code === 0) resolveClone();
+      if (failure) reject(failure);
+      else if (code === 0) resolveClone();
       else
         reject(
           new Error(

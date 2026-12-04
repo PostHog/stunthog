@@ -1,4 +1,6 @@
-import { Module } from "@nestjs/common";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Module, type Provider } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
 import { AnalyticsService } from "./analytics/analytics-service.js";
 import { loadInstallationId } from "./analytics/installation-identity.js";
@@ -60,47 +62,63 @@ import { DockerResources } from "./settings/domain/docker-resources.js";
 import { SettingsRepository } from "./settings/domain/settings-repository.js";
 import { PrismaSettingsRepository } from "./settings/infrastructure/prisma-settings-repository.js";
 
-// The composition root connects domain ports to infrastructure adapters.
+// Both entry points run the same workers and repositories.
+const executionProviders: Provider[] = [
+  EvaluationsService,
+  KeyVault,
+  McpOAuth,
+  { provide: McpAuthorization, useExisting: McpOAuth },
+  PiHarness,
+  ProviderCreditsService,
+  ModelRewriter,
+  SyntheticOperator,
+  HumanActions,
+  { provide: HumanActionRepository, useClass: PrismaHumanActionRepository },
+  { provide: OperatorModels, useClass: OpenRouterOperatorModels },
+  { provide: DecisionModel, useClass: JevDecisionModel },
+  { provide: SingleCallLlm, useClass: OpenRouterLlm },
+  { provide: PreviewModel, useClass: NativePreviewModel },
+  PreviewSession,
+  SessionWorker,
+  SessionQueue,
+  SettingsService,
+  { provide: DockerResources, useClass: LocalDockerResources },
+  StartSessions,
+  { provide: HarnessRegistry, useClass: DefaultHarnessRegistry },
+  { provide: ResourceRepository, useClass: PrismaCatalog },
+  { provide: WorkspaceStore, useClass: ArtifactStore },
+  {
+    provide: WorkspaceRuntimeFactory,
+    useClass: DefaultWorkspaceRuntimeFactory,
+  },
+  { provide: CredentialStore, useExisting: KeyVault },
+  { provide: EvaluationRepository, useClass: PrismaEvaluationRepository },
+  { provide: SessionRepository, useClass: PrismaSessionRepository },
+  { provide: SettingsRepository, useClass: PrismaSettingsRepository },
+];
+
 @Module({
   providers: [
-    Database,
+    ...executionProviders,
+    {
+      provide: Database,
+      // Windows can keep the loaded engine locked until the process exits.
+      useFactory: () => new Database(join(tmpdir(), "stunthog-runtime")),
+    },
+  ],
+})
+export class StandaloneEvalModule {}
+
+@Module({
+  providers: [
+    ...executionProviders,
+    { provide: Database, useFactory: () => new Database() },
     {
       provide: AnalyticsService,
       inject: [Database],
       useFactory: async (database: Database) =>
         new AnalyticsService(await loadInstallationId(database)),
     },
-    EvaluationsService,
-    KeyVault,
-    McpOAuth,
-    { provide: McpAuthorization, useExisting: McpOAuth },
-    PiHarness,
-    ProviderCreditsService,
-    ModelRewriter,
-    SyntheticOperator,
-    HumanActions,
-    { provide: HumanActionRepository, useClass: PrismaHumanActionRepository },
-    { provide: OperatorModels, useClass: OpenRouterOperatorModels },
-    { provide: DecisionModel, useClass: JevDecisionModel },
-    { provide: SingleCallLlm, useClass: OpenRouterLlm },
-    { provide: PreviewModel, useClass: NativePreviewModel },
-    PreviewSession,
-    SessionWorker,
-    SessionQueue,
-    SettingsService,
-    { provide: DockerResources, useClass: LocalDockerResources },
-    StartSessions,
-    { provide: HarnessRegistry, useClass: DefaultHarnessRegistry },
-    { provide: ResourceRepository, useClass: PrismaCatalog },
-    { provide: WorkspaceStore, useClass: ArtifactStore },
-    {
-      provide: WorkspaceRuntimeFactory,
-      useClass: DefaultWorkspaceRuntimeFactory,
-    },
-    { provide: CredentialStore, useExisting: KeyVault },
-    { provide: EvaluationRepository, useClass: PrismaEvaluationRepository },
-    { provide: SessionRepository, useClass: PrismaSessionRepository },
-    { provide: SettingsRepository, useClass: PrismaSettingsRepository },
     {
       provide: APP_INTERCEPTOR,
       inject: [AnalyticsService],

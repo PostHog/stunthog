@@ -6,7 +6,7 @@ if ((await generate.exited) !== 0) process.exit(generate.exitCode ?? 1);
 
 const ready = Promise.withResolvers<boolean>();
 const server = Bun.spawn(
-  [process.execPath, "--watch", "src/cli.ts", "serve", "--no-open"],
+  [process.execPath, "--watch", "src/cli.ts", "ui", "--no-open"],
   {
     stdout: "inherit",
     stderr: "inherit",

@@ -94,11 +94,32 @@ export class StartSessions implements OnModuleDestroy {
     return this.schedule(evalId, selection, undefined, recordCheckpoints);
   }
 
+  async runStandalone(
+    evaluation: Evaluation,
+    resources: ResourceLists,
+    concurrency: number,
+    signal: AbortSignal,
+    excludedDirectory: string,
+  ) {
+    return this.schedule(evaluation, undefined, undefined, false, {
+      resources,
+      concurrency,
+      signal,
+      excludedDirectory,
+    });
+  }
+
   private async schedule(
     target: string | Evaluation,
     selection?: { revision: number; models: number[] },
     recordings?: SessionFile[],
     recordCheckpoints = false,
+    standalone?: {
+      resources: ResourceLists;
+      concurrency: number;
+      signal: AbortSignal;
+      excludedDirectory: string;
+    },
   ) {
     const evaluation =
       typeof target === "string" ? await this.evals.find(target) : target;
@@ -125,10 +146,12 @@ export class StartSessions implements OnModuleDestroy {
         : data.models;
     if (!recordings && !models.length)
       throw new Error("Add a model before you start a synthetic session.");
-    this.queue.setConcurrency((await this.settings.get()).sessionConcurrency);
+    this.queue.setConcurrency(
+      standalone?.concurrency ?? (await this.settings.get()).sessionConcurrency,
+    );
 
     await this.checkModels(data, models, !recordings);
-    const resources = await this.catalog.list();
+    const resources = standalone?.resources ?? (await this.catalog.list());
     const environment =
       resources.environments.find((entry) => entry.id === data.environmentId) ??
       null;
@@ -168,6 +191,7 @@ export class StartSessions implements OnModuleDestroy {
         allowedTools: data.judgeMcpTools[mcp.id] ?? [],
       })),
     };
+    standalone?.signal.throwIfAborted();
     const batchId = randomUUID();
     const created = new Map<Session, ExecutionSnapshot>();
 
@@ -209,19 +233,25 @@ export class StartSessions implements OnModuleDestroy {
         await this.artifacts.prepare(
           [...created.keys()].map((session) => session.id),
           snapshot,
+          standalone && {
+            signal: standalone.signal,
+            exclude: [standalone.excludedDirectory],
+          },
         );
       }
     } catch (error) {
       for (const session of created.keys()) {
-        session.fail(String(error));
+        if (standalone?.signal.aborted) session.cancel();
+        else session.fail(String(error));
         await this.sessions.save(session);
       }
 
       throw error;
     }
 
-    for (const [session, effective] of created)
-      this.enqueue(session, effective);
+    const tasks = [...created].map(([session, effective]) =>
+      this.enqueue(session, effective, standalone?.signal),
+    );
 
     this.analytics?.capture("evaluation run started", {
       evaluation_id: data.id,
@@ -237,6 +267,12 @@ export class StartSessions implements OnModuleDestroy {
       session_count: created.size,
       environment_mode: snapshot.environment?.executionMode ?? "local",
     });
+
+    if (standalone) {
+      const results = await Promise.allSettled(tasks);
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) throw failure.reason;
+    }
 
     return {
       batchId,
@@ -383,7 +419,11 @@ export class StartSessions implements OnModuleDestroy {
     return { id };
   }
 
-  private enqueue(session: Session, snapshot: ExecutionSnapshot) {
+  private enqueue(
+    session: Session,
+    snapshot: ExecutionSnapshot,
+    cancellation?: AbortSignal,
+  ) {
     const job = {
       session,
       controller: new AbortController(),
@@ -391,8 +431,11 @@ export class StartSessions implements OnModuleDestroy {
     };
 
     this.active.set(session.id, job);
+    const signal = cancellation
+      ? AbortSignal.any([cancellation, job.controller.signal])
+      : job.controller.signal;
     job.task = this.queue
-      .run(() => this.worker.execute(session, snapshot, job.controller.signal))
+      .run(() => this.worker.execute(session, snapshot, signal))
       .catch(async (error: unknown) => {
         this.analytics?.exception(error, "session_queue");
         if (!["failed", "cancelled", "completed"].includes(session.status))
@@ -401,6 +444,7 @@ export class StartSessions implements OnModuleDestroy {
         await this.sessions.save(session);
       })
       .finally(() => this.active.delete(session.id));
+    return job.task;
   }
 
   cancel(id: string): void {

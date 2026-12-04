@@ -49,7 +49,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          release/stunthog --no-open --port 3199 --data "$RUNNER_TEMP/stunthog-smoke" &
+          release/stunthog ui --no-open --port 3199 --data "$RUNNER_TEMP/stunthog-smoke" &
           pid=$!
           trap 'kill "$pid"' EXIT
           for attempt in {1..30}; do
@@ -63,7 +63,7 @@ jobs:
         run: |
           $stdout = "$env:RUNNER_TEMP/stunthog.stdout.log"
           $stderr = "$env:RUNNER_TEMP/stunthog.stderr.log"
-          $process = Start-Process -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr -FilePath release/stunthog.exe -ArgumentList "--no-open", "--port", "3199", "--data", "$env:RUNNER_TEMP/stunthog-smoke" -PassThru
+          $process = Start-Process -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr -FilePath release/stunthog.exe -ArgumentList "ui", "--no-open", "--port", "3199", "--data", "$env:RUNNER_TEMP/stunthog-smoke" -PassThru
           try {
             foreach ($attempt in 1..30) {
               if ($process.HasExited) { exit 1 }
@@ -80,6 +80,25 @@ jobs:
             Get-Content $stdout -ErrorAction SilentlyContinue
             Get-Content $stderr -ErrorAction SilentlyContinue
           }
+      - name: Smoke test YAML command
+        shell: bash
+        run: |
+          executable=release/stunthog
+          if [ "$RUNNER_OS" = Windows ]; then executable+=.exe; fi
+          "$executable" eval --help
+          cat > "$RUNNER_TEMP/eval-smoke.yaml" <<'YAML'
+          version: 1
+          title: CLI startup
+          prompt: Check the command.
+          criteria: [The command validates the configuration.]
+          models: [{model: stunthog-unknown-model}]
+          judge: {model: stunthog-unknown-model}
+          YAML
+          status=0
+          "$executable" eval "$RUNNER_TEMP/eval-smoke.yaml" 2>"$RUNNER_TEMP/eval-smoke.log" || status=$?
+          test "$status" -eq 2
+          grep -F 'Choose a supported pi model' "$RUNNER_TEMP/eval-smoke.log"
+          test ! -e "$RUNNER_TEMP/eval-smoke.results.json"
       - name: Package executable
         if: runner.os != 'Windows'
         shell: bash
@@ -186,7 +205,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          stunthog --no-open --port 3199 --data "$RUNNER_TEMP/stunthog-installed-smoke" &
+          stunthog ui --no-open --port 3199 --data "$RUNNER_TEMP/stunthog-installed-smoke" &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do

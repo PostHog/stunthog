@@ -1,0 +1,14 @@
+version: 1
+title: Inspect the storefront
+prompt: Read the sample storefront. Explain where the cart persists and how checkout submits an order.
+criteria:
+  - The response identifies where the cart persists.
+  - The response cites the code that submits an order.
+environment:
+  workspacePath: ./sample-app
+models:
+  - harness: pi
+    model: openai/gpt-4.1-mini
+judge:
+  harness: pi
+  model: openai/gpt-4.1-mini

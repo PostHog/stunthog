@@ -17,7 +17,7 @@ import { runtimePath } from "./runtime-path.js";
 
 @Injectable()
 export class Database extends PrismaClient implements OnApplicationShutdown {
-  constructor() {
+  constructor(engineDirectory = resolveDataDirectory()) {
     // Prisma cannot discover the engine inside the standalone executable.
     if (
       Bun.isStandaloneExecutable &&
@@ -35,7 +35,7 @@ export class Database extends PrismaClient implements OnApplicationShutdown {
       if (process.platform === "win32") {
         // Windows LoadLibrary needs a physical file instead of a Bun embedded path.
         const cached = join(
-          resolveDataDirectory(),
+          engineDirectory,
           "engines",
           Prisma.prismaVersion.client,
           engine,

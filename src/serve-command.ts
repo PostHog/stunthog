@@ -20,7 +20,8 @@ interface ServeOptions {
 
 @Injectable()
 @Command({
-  name: "serve",
+  name: "ui",
+  aliases: ["serve"],
   description: "Start the local evaluation app",
   options: { isDefault: true },
 })
