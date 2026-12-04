@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -84,6 +85,45 @@ test("YAML resolves file paths and maps MCP keys to shared session IDs", async (
       await writeFile(filename, source);
       await assert.rejects(loadEvalFile(filename), message);
     }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("eval accepts piped YAML with either stdin syntax and resolves paths from the working directory", async () => {
+  const root = await mkdtemp(join(tmpdir(), "stunthog-yaml-stdin-"));
+  try {
+    const cli = [
+      `--tsconfig-override=${join(import.meta.dir, "../tsconfig.json")}`,
+      join(import.meta.dir, "../src/cli.ts"),
+      "eval",
+    ];
+    await mkdir(join(root, "project"));
+    await writeFile(join(root, "instructions.md"), "Inspect the project.");
+    await writeFile(join(root, "existing.json"), "Keep this report.");
+    for (const input of [[], ["-"]]) {
+      const result = spawnSync(
+        process.execPath,
+        [...cli, ...input, "--output", "existing.json"],
+        { cwd: root, input: yaml, encoding: "utf8", timeout: 10000 },
+      );
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, /The report already exists/);
+      assert.equal(result.stdout, "");
+    }
+    const empty = spawnSync(process.execPath, cli, {
+      cwd: root,
+      input: "",
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.equal(empty.status, 2);
+    assert.match(empty.stderr, /Enter a YAML evaluation/);
+    assert.equal(empty.stdout, "");
+    assert.equal(
+      await readFile(join(root, "existing.json"), "utf8"),
+      "Keep this report.",
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

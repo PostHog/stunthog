@@ -96,7 +96,10 @@ export async function runEvalFile(
   let app: Awaited<ReturnType<typeof createContext>> | undefined;
   let running = false;
   try {
-    const { evaluation, resources, concurrency } = await loadEvalFile(filename);
+    const { evaluation, resources, concurrency } = await loadEvalFile(
+      filename,
+      controller.signal,
+    );
     const data = evaluation.snapshot();
     const destination = output === undefined ? undefined : resolve(output);
     if (destination !== undefined) {
@@ -201,8 +204,8 @@ export async function runEvalFile(
 @Injectable()
 @Command({
   name: "eval",
-  arguments: "<file.yaml>",
-  description: "Run an evaluation from a YAML file",
+  arguments: "[file.yaml|-]",
+  description: "Run an evaluation from a YAML file or stdin",
 })
 export class EvalCommand extends CommandRunner {
   override setCommand(command: Parameters<CommandRunner["setCommand"]>[0]) {
@@ -211,12 +214,17 @@ export class EvalCommand extends CommandRunner {
   }
 
   async run([filename, ...extra]: string[], options: { output?: string }) {
-    if (!filename || extra.length) {
-      console.error("Specify exactly one YAML file.");
+    if (extra.length) {
+      console.error("Specify one YAML file.");
       process.exitCode = 2;
       return;
     }
-    process.exitCode = await runEvalFile(filename, options.output);
+    if (filename === undefined && process.stdin.isTTY) {
+      console.error("Specify a YAML file or pipe YAML to stdin.");
+      process.exitCode = 2;
+      return;
+    }
+    process.exitCode = await runEvalFile(filename ?? "-", options.output);
   }
 
   @Option({

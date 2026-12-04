@@ -106,7 +106,10 @@ Set the provider API keys in your environment. For Pi, set `OPENROUTER_API_KEY`.
 ```sh
 stunthog eval examples/evaluation.yaml
 stunthog eval examples/evaluation.yaml --output results.json
+(cd examples && cat evaluation.yaml | stunthog eval --output results.json)
 ```
+
+Pipe YAML to `stunthog eval` or `stunthog eval -` to read it from stdin. Relative paths in piped YAML start at the working directory.
 
 StuntHog prints the JSON report to stdout by default. Use `--output` to write the report to a file. A relative file path starts at the working directory. Progress and summaries go to stderr. StuntHog refuses to overwrite a report. Reports contain verdicts, criterion feedback, session duration, and any reported usage and cost. The run leaves the web app database untouched.
 

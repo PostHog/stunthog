@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { addAbortSignal } from "node:stream";
+import { text } from "node:stream/consumers";
 import { parseDocument } from "yaml";
 import { z } from "zod";
 import {
@@ -157,9 +159,17 @@ function reference<T extends { id: string }>(
   return entry.id;
 }
 
-export async function loadEvalFile(filename: string) {
-  const path = resolve(filename);
-  const document = parseDocument(await readFile(path, "utf8"), {
+export async function loadEvalFile(filename: string, signal?: AbortSignal) {
+  const path = filename === "-" ? null : resolve(filename);
+  const directory = path === null ? process.cwd() : dirname(path);
+  const source =
+    path === null
+      ? await text(
+          signal ? addAbortSignal(signal, process.stdin) : process.stdin,
+        )
+      : await readFile(path, { encoding: "utf8", signal });
+  if (!source.trim()) throw new Error("Enter a YAML evaluation.");
+  const document = parseDocument(source, {
     strict: true,
     uniqueKeys: true,
   });
@@ -167,7 +177,7 @@ export async function loadEvalFile(filename: string) {
   if (issue) throw new Error(issue.message);
   const data = at("", () => schema.parse(document.toJS({ maxAliasCount: 50 })));
   const absolute = (value: string | null) =>
-    value === null ? null : resolve(dirname(path), value);
+    value === null ? null : resolve(directory, value);
   const environment =
     data.environment &&
     resource("environment", "environment", {
@@ -215,7 +225,7 @@ export async function loadEvalFile(filename: string) {
           resource("mcp", `mcpServers.${name}`, {
             ...entry,
             command: /^\.{1,2}[/\\]/.test(entry.command)
-              ? resolve(dirname(path), entry.command)
+              ? resolve(directory, entry.command)
               : entry.command,
           }),
         ] as const,
