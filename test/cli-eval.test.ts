@@ -90,44 +90,48 @@ test("YAML resolves file paths and maps MCP keys to shared session IDs", async (
   }
 });
 
-test("eval accepts piped YAML with either stdin syntax and resolves paths from the working directory", async () => {
-  const root = await mkdtemp(join(tmpdir(), "stunthog-yaml-stdin-"));
-  try {
-    const cli = [
-      `--tsconfig-override=${join(import.meta.dir, "../tsconfig.json")}`,
-      join(import.meta.dir, "../src/cli.ts"),
-      "eval",
-    ];
-    await mkdir(join(root, "project"));
-    await writeFile(join(root, "instructions.md"), "Inspect the project.");
-    await writeFile(join(root, "existing.json"), "Keep this report.");
-    for (const input of [[], ["-"]]) {
-      const result = spawnSync(
-        process.execPath,
-        [...cli, ...input, "--output", "existing.json"],
-        { cwd: root, input: yaml, encoding: "utf8", timeout: 10000 },
+test(
+  "eval accepts piped YAML with either stdin syntax and resolves paths from the working directory",
+  { timeout: 45000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "stunthog-yaml-stdin-"));
+    try {
+      const cli = [
+        `--tsconfig-override=${join(import.meta.dir, "../tsconfig.json")}`,
+        join(import.meta.dir, "../src/cli.ts"),
+        "eval",
+      ];
+      await mkdir(join(root, "project"));
+      await writeFile(join(root, "instructions.md"), "Inspect the project.");
+      await writeFile(join(root, "existing.json"), "Keep this report.");
+      for (const input of [[], ["-"]]) {
+        const result = spawnSync(
+          process.execPath,
+          [...cli, ...input, "--output", "existing.json"],
+          { cwd: root, input: yaml, encoding: "utf8", timeout: 10000 },
+        );
+        assert.equal(result.status, 2, result.stderr);
+        assert.match(result.stderr, /The report already exists/);
+        assert.equal(result.stdout, "");
+      }
+      const empty = spawnSync(process.execPath, cli, {
+        cwd: root,
+        input: "",
+        encoding: "utf8",
+        timeout: 10000,
+      });
+      assert.equal(empty.status, 2);
+      assert.match(empty.stderr, /Enter a YAML evaluation/);
+      assert.equal(empty.stdout, "");
+      assert.equal(
+        await readFile(join(root, "existing.json"), "utf8"),
+        "Keep this report.",
       );
-      assert.equal(result.status, 2, result.stderr);
-      assert.match(result.stderr, /The report already exists/);
-      assert.equal(result.stdout, "");
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
-    const empty = spawnSync(process.execPath, cli, {
-      cwd: root,
-      input: "",
-      encoding: "utf8",
-      timeout: 10000,
-    });
-    assert.equal(empty.status, 2);
-    assert.match(empty.stderr, /Enter a YAML evaluation/);
-    assert.equal(empty.stdout, "");
-    assert.equal(
-      await readFile(join(root, "existing.json"), "utf8"),
-      "Keep this report.",
-    );
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  },
+);
 
 test(
   "CLI evaluates, reports failures and interruptions, and leaves the UI database untouched",

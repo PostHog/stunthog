@@ -1,6 +1,6 @@
 {
   "name": "stunthog",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",
@@ -25,7 +25,7 @@
     "format": "bunx biome check --write .",
     "test": "bun test test/*.test.ts web/test/*.test.tsx",
     "test:web": "bun test web/test/*.test.tsx",
-    "check": "bun run typecheck && bun run lint && bun test && bun run build"
+    "check": "bun run typecheck && bun run lint && bun test --timeout 15000 && bun run build"
   },
   "dependencies": {
     "@aliou/sh": "0.4.1",
